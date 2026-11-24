@@ -4,35 +4,39 @@
     "slug": "dextor_mediatech",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/dextor_logo.jpg",
     "scheme": "dextormediatech",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/dextor_logo.jpg"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#F5EFE9",
+        "foregroundImage": "./assets/dextor_logo.jpg"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/dextor_logo.jpg"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#F5EFE9",
+          "image": "./assets/dextor_logo.jpg",
+          "imageWidth": 120
         }
       ]
+    ],
+    "fonts": [
+      "./assets/fonts/Outfit-Regular.ttf",
+      "./assets/fonts/Outfit-Medium.ttf",
+      "./assets/fonts/Outfit-SemiBold.ttf",
+      "./assets/fonts/Outfit-Bold.ttf"
     ],
     "experiments": {
       "typedRoutes": true,
