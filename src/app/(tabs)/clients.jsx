@@ -10,12 +10,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Handshake } from 'lucide-react-native';
-
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import { toast } from '@/components/ui/ToastProvider';
 import DataView from '@/components/DataView';
 import {
   ClientCard,
@@ -51,7 +51,7 @@ export default function ClientsScreen() {
       }
       setClients(data.success && Array.isArray(data.data) ? data.data : []);
     } catch {
-      Alert.alert('Connection Issue', 'Unable to fetch client directory right now.');
+      toast.error('Connection Issue', 'Unable to fetch client directory right now.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -119,12 +119,12 @@ export default function ClientsScreen() {
               const data = await res.json();
               if (data.success) {
                 setClients((prev) => prev.filter((c) => c._id !== client._id));
-                Alert.alert('Removed', `${client.organizationName} has been deleted.`);
+                toast.success('Removed', `${client.organizationName} has been deleted.`);
               } else {
-                Alert.alert('Action Failed', data.message || 'Unable to delete client.');
+                toast.error('Action Failed', data.message || 'Unable to delete client.');
               }
             } catch {
-              Alert.alert('Error', 'Connection issue while deleting client.');
+              toast.error('Error', 'Connection issue while deleting client.');
             }
           },
         },

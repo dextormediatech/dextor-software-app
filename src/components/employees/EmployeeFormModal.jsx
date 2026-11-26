@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
-import { Alert } from 'react-native';
 import { User, Phone, AtSign, KeyRound } from 'lucide-react-native';
 
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
 import FormModal from '@/components/ui/FormModal';
+import { toast } from '@/components/ui/ToastProvider';
 
 const DEPARTMENTS = ['Design', 'Development', 'Marketing', 'Operations', 'Finance', 'HR'];
 const ROLES = ['staff', 'owner'];
@@ -114,20 +114,20 @@ export default function EmployeeFormModal({ visible, editingEmployee, onClose, o
       if (data.success) {
         onClose();
         onSaved();
-        Alert.alert(
+        toast.success(
           isEdit ? 'Updated' : 'Success',
           isEdit
             ? `${payload.name}'s profile has been updated.`
             : `${payload.name} has been added to Dextor Mediatech!`
         );
       } else {
-        Alert.alert(
+        toast.error(
           isEdit ? 'Update Failed' : 'Registration Failed',
           data.message || 'Unable to save employee.'
         );
       }
     } catch {
-      Alert.alert('Error', 'Connection issue. Please verify your server is reachable.');
+      toast.error('Error', 'Connection issue. Please verify your server is reachable.');
     }
   };
 

@@ -16,6 +16,7 @@ import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import { toast } from '@/components/ui/ToastProvider';
 import DataView from '@/components/DataView';
 import {
   EmployeeCard,
@@ -49,7 +50,7 @@ export default function EmployeesScreen() {
       }
       setEmployees(data.success && Array.isArray(data.data) ? data.data : []);
     } catch {
-      Alert.alert('Connection Issue', 'Unable to fetch team members right now.');
+      toast.error('Connection Issue', 'Unable to fetch team members right now.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -104,12 +105,12 @@ export default function EmployeesScreen() {
               const data = await res.json();
               if (data.success) {
                 setEmployees((prev) => prev.filter((e) => e._id !== employee._id));
-                Alert.alert('Deleted', `${employee.name} has been removed.`);
+                toast.success('Deleted', `${employee.name} has been removed.`);
               } else {
-                Alert.alert('Action Failed', data.message || 'Unable to delete employee.');
+                toast.error('Action Failed', data.message || 'Unable to delete employee.');
               }
             } catch {
-              Alert.alert('Error', 'Connection issue while deleting employee.');
+              toast.error('Error', 'Connection issue while deleting employee.');
             }
           },
         },

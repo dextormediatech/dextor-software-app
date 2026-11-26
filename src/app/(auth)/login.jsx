@@ -29,6 +29,7 @@ import { AtSign, KeyRound, Eye, EyeOff, ArrowRight } from 'lucide-react-native';
 
 import { ENDPOINTS } from '@/constants/api';
 import { storeTokens, storeUser } from '@/utils/storage';
+import { toast } from '@/components/ui/ToastProvider';
 
 const { width, height } = Dimensions.get('window');
 
@@ -247,7 +248,7 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     if (!username.trim() || !password) {
       shake();
-      Alert.alert('Missing fields', 'Please enter your Work ID and credentials.');
+      toast.info('Missing fields', 'Please enter your Work ID and credentials.');
       return;
     }
     setLoading(true);
@@ -261,7 +262,7 @@ export default function LoginScreen() {
       const data = await res.json();
       if (!res.ok) {
         shake();
-        Alert.alert('Access Denied', data.message || 'Invalid credentials.');
+        toast.error('Access Denied', data.message || 'Invalid credentials.');
         return;
       }
       await storeTokens(data.accessToken, data.refreshToken);
@@ -270,10 +271,7 @@ export default function LoginScreen() {
     } catch (err) {
       shake();
       console.error('Login error:', err);
-      Alert.alert(
-        'Connection Failed',
-        `Unable to reach backend at:\n${ENDPOINTS.LOGIN}\n\nDetail: ${err.message || 'Network request failed'}`
-      );
+      toast.error('Connection Failed', err.message || 'Unable to reach backend server.');
     } finally {
       setLoading(false);
     }

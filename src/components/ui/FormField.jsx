@@ -16,6 +16,8 @@ export default function FormField({
   required,
   helperText,
   rightAction,
+  multiline = false,
+  numberOfLines = 4,
 }) {
   const [focused, setFocused] = useState(false);
   const [showPass, setShowPass] = useState(false);
@@ -30,10 +32,17 @@ export default function FormField({
         {rightAction || null}
       </View>
 
-      <View style={[s.inputWrap, focused && s.inputFocused, error && s.inputError]}>
-        {icon ? <View style={s.iconWrap}>{icon}</View> : null}
+      <View
+        style={[
+          s.inputWrap,
+          multiline && s.inputWrapMultiline,
+          focused && s.inputFocused,
+          error && s.inputError,
+        ]}
+      >
+        {icon ? <View style={[s.iconWrap, multiline && { marginTop: 2 }]}>{icon}</View> : null}
         <TextInput
-          style={s.input}
+          style={[s.input, multiline && s.inputMultiline]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -41,6 +50,9 @@ export default function FormField({
           secureTextEntry={secureTextEntry && !showPass}
           keyboardType={keyboardType || 'default'}
           autoCapitalize={autoCapitalize}
+          multiline={multiline}
+          numberOfLines={multiline ? numberOfLines : 1}
+          textAlignVertical={multiline ? 'top' : 'center'}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
@@ -90,6 +102,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 13,
     height: 46,
   },
+  inputWrapMultiline: {
+    height: undefined,
+    minHeight: 100,
+    alignItems: 'flex-start',
+    paddingVertical: 11,
+  },
   inputFocused: {
     borderColor: C.caramel,
     backgroundColor: '#FFFFFF',
@@ -108,6 +126,9 @@ const s = StyleSheet.create({
     fontFamily: 'Outfit-Regular',
     fontSize: 14,
     color: C.text,
+  },
+  inputMultiline: {
+    minHeight: 78,
   },
   eyeBtn: {
     paddingLeft: 8,

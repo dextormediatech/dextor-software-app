@@ -1,25 +1,26 @@
 {
   "expo": {
-    "name": "dextor_mediatech",
+    "name": "Dextor MediaTech",
     "slug": "dextor_mediatech",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/dextor_logo.jpg",
+    "icon": "./assets/dextor-logo.png",
     "scheme": "dextormediatech",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/dextor_logo.jpg"
+      "icon": "./assets/dextor-logo.png"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#F5EFE9",
-        "foregroundImage": "./assets/dextor_logo.jpg"
+        "foregroundImage": "./assets/dextor-logo.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.dextormediatechsteam.dextor_mediatech"
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/dextor_logo.jpg"
+      "favicon": "./assets/dextor-logo.png"
     },
     "plugins": [
       "expo-router",
@@ -27,10 +28,23 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#F5EFE9",
-          "image": "./assets/dextor_logo.jpg",
+          "image": "./assets/dextor-logo.png",
           "imageWidth": 120
         }
-      ]
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "expo-sharing"
     ],
     "fonts": [
       "./assets/fonts/Outfit-Regular.ttf",
@@ -41,6 +55,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "2ecd8979-6f44-4f4d-b6ab-3ede2b0c9f9c"
+      }
     }
   }
 }

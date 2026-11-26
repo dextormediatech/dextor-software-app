@@ -63,7 +63,7 @@ export function formatDisplayDate(dateStr) {
 export function formatAmount(amount) {
   if (amount === null || amount === undefined || amount === '') return null;
   const num = Number(amount);
-  if (Number.isNaN(num)) return null;
+  if (Number.isNaN(num)) return String(amount);
   return `₹ ${num.toLocaleString('en-IN')}`;
 }
 

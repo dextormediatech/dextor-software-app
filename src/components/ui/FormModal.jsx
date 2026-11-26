@@ -10,7 +10,6 @@ import {
   Platform,
   ActivityIndicator,
   Switch,
-  Alert,
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
@@ -24,6 +23,7 @@ import { C } from '@/constants/appTheme';
 import FormField from '@/components/ui/FormField';
 import ChipSelector from '@/components/ui/ChipSelector';
 import DatePickerField from '@/components/ui/DatePickerField';
+import { toast } from '@/components/ui/ToastProvider';
 
 /**
  * Reusable bottom-sheet form component.
@@ -69,7 +69,7 @@ export default function FormModal({
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Permission Required', 'Allow photo access to upload an image.');
+        toast.info('Permission Required', 'Allow photo access to upload an image.');
         return;
       }
 
@@ -91,7 +91,7 @@ export default function FormModal({
         }
       }
     } catch {
-      Alert.alert('Error', 'Unable to pick image right now.');
+      toast.error('Error', 'Unable to pick image right now.');
     }
   };
 
@@ -336,6 +336,8 @@ export default function FormModal({
                     required={field.required}
                     helperText={field.helperText}
                     rightAction={rightActionNode}
+                    multiline={field.multiline}
+                    numberOfLines={field.numberOfLines}
                   />
                 );
               })}

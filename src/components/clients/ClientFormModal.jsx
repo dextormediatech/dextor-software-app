@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { Alert } from 'react-native';
 import {
   Building2,
   User,
@@ -16,6 +15,7 @@ import { C, getTodayIso } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
 import FormModal from '@/components/ui/FormModal';
+import { toast } from '@/components/ui/ToastProvider';
 
 const ORG_TYPES = ['Startup', 'Enterprise', 'E-Commerce', 'Healthcare', 'SaaS', 'Real Estate', 'Education'];
 const SERVICES = [
@@ -222,26 +222,26 @@ export default function ClientFormModal({ visible, editingClient, onClose, onSav
         onSaved();
 
         if (isEdit) {
-          Alert.alert('Updated', `${payload.organizationName} has been updated.`);
+          toast.success('Updated', `${payload.organizationName} has been updated.`);
         } else {
           const emailNote = payload.clientEmail
             ? data.welcomeEmailSent
-              ? `\n\nA Welcome Mail has been sent to ${payload.clientEmail}.`
-              : `\n\nNote: Welcome email could not be sent (check SMTP settings on server).`
+              ? ` Welcome mail sent to ${payload.clientEmail}.`
+              : ` Welcome email skipped (check SMTP settings).`
             : '';
-          Alert.alert(
+          toast.success(
             'Client Onboarded',
             `${payload.organizationName} is now part of Dextor MediaTech!${emailNote}`
           );
         }
       } else {
-        Alert.alert(
+        toast.error(
           isEdit ? 'Update Failed' : 'Onboarding Failed',
           data.message || 'Unable to save client details.'
         );
       }
     } catch {
-      Alert.alert('Connection Error', 'Could not reach server. Please try again.');
+      toast.error('Connection Error', 'Could not reach server. Please try again.');
     }
   };
 
