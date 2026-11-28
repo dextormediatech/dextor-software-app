@@ -14,11 +14,12 @@ import {
 } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import { shareOrPrintPdf } from '@/utils/pdfShare';
 import {
   X,
+  ArrowLeft,
   Building2,
   User,
   Phone,
@@ -40,6 +41,7 @@ import { C, formatAmount } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
 import FormField from '@/components/ui/FormField';
+import SearchablePickerModal from '@/components/ui/SearchablePickerModal';
 import { toast } from '@/components/ui/ToastProvider';
 import { buildQuotationHtml } from './quotationPdfTemplate';
 
@@ -48,10 +50,11 @@ const EMPTY_ITEM = () => ({ title: '', description: '', billing: 'One-Time', amo
 const EMPTY_DELIVERABLE = () => ({ title: '', description: '' });
 
 export default function QuotationFormModal({
-  visible,
+  visible = true,
   editingQuotation,
   onClose,
   onSaved,
+  asScreen = false,
 }) {
   const isEdit = Boolean(editingQuotation);
   const insets = useSafeAreaInsets();
@@ -59,6 +62,7 @@ export default function QuotationFormModal({
   const isWide = width >= 680;
 
   const [clients, setClients] = useState([]);
+  const [leads, setLeads] = useState([]);
   const [services, setServices] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -149,15 +153,51 @@ export default function QuotationFormModal({
       setCoordName('');
     }
 
-    // Load clients & services
+    // Load clients, leads & services
     Promise.all([
       authFetch(ENDPOINTS.GET_CLIENTS).then((r) => r.json()).catch(() => null),
+      authFetch(ENDPOINTS.GET_LEADS).then((r) => r.json()).catch(() => null),
       authFetch(ENDPOINTS.GET_SERVICES).then((r) => r.json()).catch(() => null),
-    ]).then(([cRes, sRes]) => {
+    ]).then(([cRes, lRes, sRes]) => {
       if (cRes?.success && Array.isArray(cRes.data)) setClients(cRes.data);
+      if (lRes?.success && Array.isArray(lRes.data)) setLeads(lRes.data);
       if (sRes?.success && Array.isArray(sRes.data)) setServices(sRes.data);
     });
   }, [visible, editingQuotation]);
+
+  const clientAndLeadOptions = useMemo(() => {
+    const clientItems = clients.map((c) => ({
+      ...c,
+      _pickerId: `client_${c._id}`,
+      _type: 'Client',
+      _displayOrg: c.organizationName || c.clientName || '',
+      _displayName: c.clientName || '',
+      _phone: c.clientPhone || c.phone || '',
+      _email: c.clientEmail || c.email || '',
+    }));
+    const leadItems = leads.map((l) => ({
+      ...l,
+      _pickerId: `lead_${l._id}`,
+      _type: 'Lead',
+      _displayOrg: l.organizationName || '',
+      _displayName: l.ownerName || '',
+      _phone: l.phone || '',
+      _email: l.email || '',
+    }));
+    return [...clientItems, ...leadItems];
+  }, [clients, leads]);
+
+  const handleSelectClientOrLead = (item) => {
+    if (item._type === 'Client') {
+      setSelectedClientId(item._id);
+    } else {
+      setSelectedClientId('');
+    }
+    setOrgName(item._displayOrg || '');
+    setClientName(item._displayName || '');
+    setClientPhone(item._phone || '');
+    setClientEmail(item._email || '');
+  };
 
   const handleSelectClient = (client) => {
     setSelectedClientId(client._id);
@@ -359,76 +399,69 @@ export default function QuotationFormModal({
     }
   };
 
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={s.overlay}>
-        <TouchableOpacity style={s.backdrop} onPress={onClose} activeOpacity={1} />
+  const formBody = (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={asScreen ? { flex: 1, width: '100%' } : { flexShrink: 1, width: '100%' }}
+    >
+      {!asScreen ? <View style={s.dragHandle} /> : null}
 
-        <Animated.View
-          entering={SlideInDown.duration(300)}
-          style={[
-            s.sheet,
-            {
-              maxWidth: isWide ? 600 : '100%',
-              maxHeight: height * 0.9,
-              paddingHorizontal: width < 360 ? 16 : 22,
-            },
-          ]}
-        >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={{ flexShrink: 1, width: '100%' }}
-          >
-            <View style={s.dragHandle} />
+      <View style={[s.sheetHeader, asScreen && { paddingHorizontal: 18, paddingVertical: 14, marginBottom: 0, backgroundColor: C.card }]}>
+        {asScreen ? (
+          <TouchableOpacity onPress={onClose} style={[s.closeBtn, { marginRight: 12 }]} hitSlop={8}>
+            <ArrowLeft size={18} color={C.text} />
+          </TouchableOpacity>
+        ) : null}
+        <View style={{ flex: 1, paddingRight: 10 }}>
+          <Text style={s.sheetTitle}>
+            {isEdit ? `Edit ${editingQuotation.quotationNumber}` : 'New Quotation'}
+          </Text>
+          <Text style={s.sheetSub}>
+            {isEdit
+              ? 'Update quotation details and regenerate signed PDF'
+              : 'Generate a signed PDF quotation & store it in Cloudinary'}
+          </Text>
+        </View>
+        {!asScreen ? (
+          <TouchableOpacity onPress={onClose} style={s.closeBtn}>
+            <X size={16} color={C.textSub} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
-            <View style={s.sheetHeader}>
-              <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={s.sheetTitle}>
-                  {isEdit ? `Edit ${editingQuotation.quotationNumber}` : 'New Quotation'}
-                </Text>
-                <Text style={s.sheetSub}>
-                  {isEdit
-                    ? 'Update quotation details and regenerate signed PDF'
-                    : 'Generate a signed PDF quotation & store it in Cloudinary'}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={onClose} style={s.closeBtn}>
-                <X size={16} color={C.textSub} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-            >
-              {/* 1. Quick Client Picker */}
-              {clients.length > 0 ? (
-                <View style={s.sectionBlock}>
-                  <Text style={s.sectionLabel}>Select Client (Quick Fill)</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={s.chipsRow}
-                  >
-                    {clients.map((c) => {
-                      const active = selectedClientId === c._id;
-                      return (
-                        <TouchableOpacity
-                          key={c._id}
-                          style={[s.chip, active && s.chipActive]}
-                          onPress={() => handleSelectClient(c)}
-                          activeOpacity={0.75}
-                        >
-                          <Text style={[s.chipText, active && s.chipTextActive]}>
-                            {c.organizationName}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              ) : null}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: asScreen ? (width < 360 ? 16 : 20) : 0,
+          paddingTop: asScreen ? 16 : 0,
+          paddingBottom: insets.bottom + 24,
+        }}
+      >
+              {/* 1. Searchable Client & Lead Picker */}
+              <SearchablePickerModal
+                label="Search Client or Lead (Quick Fill)"
+                placeholder="Search clients or leads by org, contact or phone..."
+                searchPlaceholder="Search client or lead name, org, phone..."
+                items={clientAndLeadOptions}
+                selectedId={selectedClientId ? `client_${selectedClientId}` : ''}
+                onSelect={handleSelectClientOrLead}
+                getId={(item) => item._pickerId}
+                getBadge={(item) => item._type}
+                getLabel={(item) => item._displayOrg}
+                getSubLabel={(item) =>
+                  [item._displayName, item._phone].filter(Boolean).join(' • ')
+                }
+                filterFn={(item, query) => {
+                  return (
+                    (item._displayOrg || '').toLowerCase().includes(query) ||
+                    (item._displayName || '').toLowerCase().includes(query) ||
+                    (item._phone || '').includes(query) ||
+                    (item._email || '').toLowerCase().includes(query)
+                  );
+                }}
+                emptyText="No matching clients or leads found"
+              />
 
               <FormField
                 label="Organization Name"
@@ -666,7 +699,7 @@ export default function QuotationFormModal({
               />
 
               <FormField
-                label="Terms & Conditions (Auto-loaded from Service)"
+                label="Terms & Conditions"
                 value={terms}
                 onChangeText={setTerms}
                 placeholder="Select a service above or enter terms…"
@@ -752,10 +785,9 @@ export default function QuotationFormModal({
               </TouchableOpacity>
             </ScrollView>
           </KeyboardAvoidingView>
-        </Animated.View>
-      </View>
+  );
 
-      {/* Billing Dropdown Picker Modal */}
+  const billingPickerModal = (
       <Modal
         visible={billingPickerIdx !== null}
         transparent
@@ -796,6 +828,38 @@ export default function QuotationFormModal({
           </View>
         </View>
       </Modal>
+  );
+
+  if (asScreen) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
+        {formBody}
+        {billingPickerModal}
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={s.overlay}>
+        <TouchableOpacity style={s.backdrop} onPress={onClose} activeOpacity={1} />
+
+        <Animated.View
+          entering={SlideInDown.duration(300)}
+          style={[
+            s.sheet,
+            {
+              maxWidth: isWide ? 600 : '100%',
+              maxHeight: height * 0.9,
+              paddingHorizontal: width < 360 ? 16 : 22,
+            },
+          ]}
+        >
+          {formBody}
+        </Animated.View>
+      </View>
+
+      {billingPickerModal}
     </Modal>
   );
 }

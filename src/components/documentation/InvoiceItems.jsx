@@ -135,48 +135,99 @@ export function InvoiceTile({ item, onPress, onShare }) {
 
 export function getInvoiceTableColumns({ onShare, onEdit, onDelete }) {
   return [
-    { key: 'invoiceNumber', label: 'Invoice #', width: 100 },
-    { key: 'title', label: 'Title', flex: 1.5 },
+    {
+      key: 'invoiceNumber',
+      title: 'Invoice',
+      width: 170,
+      render: (item) => (
+        <View>
+          <Text style={styles.tablePrimary} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={styles.tableSub} numberOfLines={1}>
+            {item.invoiceNumber}
+            {item.quotationNumber ? ` • ${item.quotationNumber}` : ''}
+          </Text>
+        </View>
+      ),
+    },
     {
       key: 'client',
-      label: 'Client',
-      flex: 1.2,
-      render: (item) =>
-        item.clientDetails?.organizationName || item.clientDetails?.clientName || '—',
+      title: 'Client',
+      width: 145,
+      render: (item) => (
+        <Text style={styles.tablePrimary} numberOfLines={1}>
+          {item.clientDetails?.organizationName || item.clientDetails?.clientName || '—'}
+        </Text>
+      ),
     },
     {
       key: 'dueDate',
-      label: 'Due Date',
-      width: 115,
-      render: (item) => (item.dueDate ? formatDisplayDate(item.dueDate) : '—'),
+      title: 'Due Date',
+      width: 105,
+      render: (item) => (
+        <Text style={styles.tableSub} numberOfLines={1}>
+          {item.dueDate ? formatDisplayDate(item.dueDate) : '—'}
+        </Text>
+      ),
     },
     {
       key: 'totalAmount',
-      label: 'Total',
-      width: 110,
-      render: (item) => formatAmount(item.totalAmount),
+      title: 'Total',
+      width: 105,
+      render: (item) => (
+        <Text style={styles.tablePrimary} numberOfLines={1}>
+          {formatAmount(item.totalAmount)}
+        </Text>
+      ),
     },
     {
       key: 'balanceAmount',
-      label: 'Balance',
-      width: 110,
-      render: (item) => formatAmount(item.balanceAmount ?? item.totalAmount),
+      title: 'Balance',
+      width: 105,
+      render: (item) => {
+        const bal =
+          item.balanceAmount !== undefined
+            ? Number(item.balanceAmount)
+            : Math.max(0, Number(item.totalAmount || 0) - Number(item.paidAmount || 0));
+        return (
+          <Text
+            style={[styles.tablePrimary, { color: bal > 0 ? '#DC2626' : '#16A34A' }]}
+            numberOfLines={1}
+          >
+            {formatAmount(bal)}
+          </Text>
+        );
+      },
     },
-    { key: 'status', label: 'Status', width: 90 },
+    {
+      key: 'status',
+      title: 'Status',
+      width: 85,
+      render: (item) => (
+        <Text style={styles.tableSub} numberOfLines={1}>
+          {item.status || 'Unpaid'}
+        </Text>
+      ),
+    },
     {
       key: 'actions',
-      label: 'Actions',
-      width: 130,
-      renderCell: (item) => (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <TouchableOpacity onPress={() => onShare(item)}>
-            <Share2 size={16} color={C.caramelText} />
+      title: 'Actions',
+      width: 118,
+      align: 'right',
+      render: (item) => (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TouchableOpacity style={styles.tableActionBtn} onPress={() => onShare(item)}>
+            <Share2 size={13} color={C.caramelText} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => onEdit(item)}>
-            <Pencil size={16} color={C.text} />
+          <TouchableOpacity style={styles.tableActionBtn} onPress={() => onEdit(item)}>
+            <Pencil size={13} color={C.text} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => onDelete(item)}>
-            <Trash2 size={16} color={C.danger} />
+          <TouchableOpacity
+            style={[styles.tableActionBtn, { backgroundColor: C.dangerBg }]}
+            onPress={() => onDelete(item)}
+          >
+            <Trash2 size={13} color={C.danger} />
           </TouchableOpacity>
         </View>
       ),
@@ -330,5 +381,24 @@ const styles = StyleSheet.create({
   },
   tileShare: {
     padding: 4,
+  },
+  tablePrimary: {
+    fontSize: 13,
+    fontFamily: 'Outfit-SemiBold',
+    color: C.text,
+  },
+  tableSub: {
+    fontSize: 11.5,
+    fontFamily: 'Outfit-Regular',
+    color: C.textSub,
+    marginTop: 1,
+  },
+  tableActionBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: C.caramelBg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

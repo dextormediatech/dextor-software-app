@@ -22,19 +22,21 @@ import { authFetch } from '@/utils/authFetch';
 import { ENDPOINTS } from '@/constants/api';
 import GreetingHero from '@/components/GreetingHero';
 import ClientRecurringPieChart from '@/components/dashboard/ClientRecurringPieChart';
-import ServiceSalesBarChart from '@/components/dashboard/ServiceSalesBarChart';
+import LatestPipelinesCard from '@/components/dashboard/LatestPipelinesCard';
 import {
   Users,
   TrendingUp,
   Receipt,
-  CheckCircle2,
+  CalendarClock,
   Plus,
   CheckSquare,
+  Users2,
   LogOut,
   X,
   Phone,
   Building2,
   Shield,
+  FolderKanban,
 } from 'lucide-react-native';
 
 const { width } = Dimensions.get('window');
@@ -80,7 +82,7 @@ function getInitials(name) {
 }
 
 // ── Metric Stat Card ───────────────────────────────────────────────────────────
-function MetricCard({ title, IconComponent, iconColor, value, badgeText, badgeType, delay }) {
+function MetricCard({ title, IconComponent, iconColor, value, badgeText, badgeType, delay, onPress }) {
   const isCoral = badgeType === 'coral';
   const badgeBg = isCoral ? C.coralBg : C.caramelBg;
   const badgeColor = isCoral ? C.coralText : C.caramelText;
@@ -91,30 +93,37 @@ function MetricCard({ title, IconComponent, iconColor, value, badgeText, badgeTy
       entering={FadeInDown.delay(delay).duration(450).springify()}
       style={s.metricCard}
     >
-      <View style={s.metricTopRow}>
-        <Text style={s.metricTitle} numberOfLines={1}>{title}</Text>
-        <View style={[s.metricIconCircle, { backgroundColor: iconBg }]}>
-          {IconComponent ? (
-            <IconComponent size={13} color={iconColor || badgeColor} strokeWidth={2.2} />
-          ) : null}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={onPress}
+        disabled={!onPress}
+        style={{ flex: 1, justifyContent: 'space-between' }}
+      >
+        <View style={s.metricTopRow}>
+          <Text style={s.metricTitle} numberOfLines={1}>{title}</Text>
+          <View style={[s.metricIconCircle, { backgroundColor: iconBg }]}>
+            {IconComponent ? (
+              <IconComponent size={13} color={iconColor || badgeColor} strokeWidth={2.2} />
+            ) : null}
+          </View>
         </View>
-      </View>
 
-      <View style={s.metricBottomCol}>
-        <Text
-          style={s.metricValue}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.68}
-        >
-          {value}
-        </Text>
-        <View style={[s.metricBadge, { backgroundColor: badgeBg }]}>
-          <Text style={[s.metricBadgeText, { color: badgeColor }]} numberOfLines={1}>
-            {badgeText}
+        <View style={s.metricBottomCol}>
+          <Text
+            style={s.metricValue}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.68}
+          >
+            {value}
           </Text>
+          <View style={[s.metricBadge, { backgroundColor: badgeBg }]}>
+            <Text style={[s.metricBadgeText, { color: badgeColor }]} numberOfLines={1}>
+              {badgeText}
+            </Text>
+          </View>
         </View>
-      </View>
+      </TouchableOpacity>
     </Animated.View>
   );
 }
@@ -142,18 +151,49 @@ export default function DashboardScreen() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [clients, setClients] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [pipelines, setPipelines] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchDashboardClients = useCallback(async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
-      const res = await authFetch(ENDPOINTS.GET_CLIENTS);
-      if (res.status === 404) {
-        setClients([]);
-        return;
+      const [clientsRes, invoicesRes, pipelinesRes] = await Promise.all([
+        authFetch(ENDPOINTS.GET_CLIENTS).catch(() => null),
+        authFetch(ENDPOINTS.GET_INVOICES).catch(() => null),
+        authFetch(ENDPOINTS.GET_PIPELINES).catch(() => null),
+      ]);
+
+      if (clientsRes) {
+        if (clientsRes.status === 404) {
+          setClients([]);
+        } else {
+          const cData = await clientsRes.json();
+          if (cData.success && Array.isArray(cData.data)) {
+            setClients(cData.data);
+          }
+        }
       }
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setClients(data.data);
+
+      if (invoicesRes) {
+        if (invoicesRes.status === 404) {
+          setInvoices([]);
+        } else {
+          const iData = await invoicesRes.json();
+          if (iData.success && Array.isArray(iData.data)) {
+            setInvoices(iData.data);
+          }
+        }
+      }
+
+      if (pipelinesRes) {
+        if (pipelinesRes.status === 404) {
+          setPipelines([]);
+        } else {
+          const pData = await pipelinesRes.json();
+          if (pData.success && Array.isArray(pData.data)) {
+            setPipelines(pData.data);
+          }
+        }
       }
     } catch {
       // Keep last known metrics if offline
@@ -175,9 +215,56 @@ export default function DashboardScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchDashboardClients();
-    }, [fetchDashboardClients])
+      fetchDashboardData();
+    }, [fetchDashboardData])
   );
+
+  const pipelineMetrics = useMemo(() => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    const presentPipelines = pipelines.filter((p) => {
+      const d = new Date(p.date);
+      return !Number.isNaN(d.getTime()) && d >= startOfToday;
+    });
+
+    const dueToday = presentPipelines.filter((p) => {
+      const d = new Date(p.date);
+      return d <= endOfToday;
+    }).length;
+
+    return {
+      count: presentPipelines.length,
+      badgeText:
+        dueToday > 0
+          ? `${dueToday} Due today`
+          : presentPipelines.length > 0
+            ? 'Upcoming'
+            : 'All clear',
+    };
+  }, [pipelines]);
+
+  const invoiceMetrics = useMemo(() => {
+    const pending = invoices.filter((inv) => {
+      const bal =
+        inv.balanceAmount !== undefined
+          ? Number(inv.balanceAmount)
+          : Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0));
+      return inv.status !== 'Paid' && bal > 0;
+    });
+    const totalDue = pending.reduce((sum, inv) => {
+      const bal =
+        inv.balanceAmount !== undefined
+          ? Number(inv.balanceAmount)
+          : Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0));
+      return sum + (Number.isFinite(bal) ? bal : 0);
+    }, 0);
+    return {
+      pendingCount: pending.length,
+      totalDueFormatted: formatCompactInr(totalDue),
+    };
+  }, [invoices]);
 
   const clientMetrics = useMemo(() => {
     const now = new Date();
@@ -259,7 +346,7 @@ export default function DashboardScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              fetchDashboardClients();
+              fetchDashboardData();
             }}
             colors={[C.caramel]}
             tintColor={C.caramel}
@@ -309,6 +396,7 @@ export default function DashboardScreen() {
                 }
                 badgeType="caramel"
                 delay={100}
+                onPress={() => router.push('/(tabs)/clients')}
               />
               <MetricCard
                 title="Client Revenue"
@@ -322,6 +410,7 @@ export default function DashboardScreen() {
                 }
                 badgeType="caramel"
                 delay={150}
+                onPress={() => router.push('/(tabs)/reports')}
               />
             </View>
             <View style={s.gridRow}>
@@ -329,19 +418,25 @@ export default function DashboardScreen() {
                 title="Pending Invoices"
                 IconComponent={Receipt}
                 iconColor={C.coralText}
-                value="4"
-                badgeText="Due soon"
+                value={String(invoiceMetrics.pendingCount)}
+                badgeText={
+                  invoiceMetrics.pendingCount > 0
+                    ? `${invoiceMetrics.totalDueFormatted} due`
+                    : 'All settled'
+                }
                 badgeType="coral"
                 delay={200}
+                onPress={() => router.push('/(tabs)/documentation/invoice')}
               />
               <MetricCard
-                title="Tasks Due"
-                IconComponent={CheckCircle2}
+                title="Pipelines"
+                IconComponent={CalendarClock}
                 iconColor={C.coralText}
-                value="7"
-                badgeText="3 Urgent"
+                value={String(pipelineMetrics.count)}
+                badgeText={pipelineMetrics.badgeText}
                 badgeType="coral"
                 delay={250}
+                onPress={() => router.push('/pipelines')}
               />
             </View>
           </View>
@@ -354,29 +449,37 @@ export default function DashboardScreen() {
             style={s.actionScroll}
           >
             <TouchableOpacity
-              style={s.newClientBtn}
-              onPress={() => router.push('/(tabs)/clients')}
-              activeOpacity={0.85}
+              style={s.actionPill}
+              onPress={() => router.push('/pipelines/pipeline-form')}
+              activeOpacity={0.8}
             >
-              <Plus size={14} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 5 }} />
-              <Text style={s.newClientText}>New Client</Text>
+              <CheckSquare size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
+              <Text style={s.actionPillText}>Add Pipeline</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={s.actionPill}
-              onPress={() => router.push('/(tabs)/employees')}
+              onPress={() => router.push('/leads')}
               activeOpacity={0.8}
             >
-              <Plus size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
-              <Text style={s.actionPillText}>New Employee</Text>
+              <Users2 size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
+              <Text style={s.actionPillText}>Leads</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={s.actionPill} activeOpacity={0.8}>
-              <CheckSquare size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
-              <Text style={s.actionPillText}>Add Task</Text>
+            <TouchableOpacity
+              style={s.actionPill}
+              onPress={() => router.push('/projects')}
+              activeOpacity={0.8}
+            >
+              <FolderKanban size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
+              <Text style={s.actionPillText}>Projects</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={s.actionPill} activeOpacity={0.8}>
+            <TouchableOpacity
+              style={s.actionPill}
+              onPress={() => router.push('/(tabs)/documentation/invoice')}
+              activeOpacity={0.8}
+            >
               <Receipt size={13} color={C.coral} strokeWidth={2} style={{ marginRight: 2 }} />
               <Text style={s.actionPillText}>Invoice</Text>
             </TouchableOpacity>
@@ -385,8 +488,10 @@ export default function DashboardScreen() {
           {/* Client Engagement Pie Chart */}
           <ClientRecurringPieChart clients={clients} />
 
-          {/* Top Selling Primary Services Bar Chart */}
-          <ServiceSalesBarChart clients={clients} />
+          {/* Latest 5 Pipelines */}
+          <LatestPipelinesCard
+            pipelines={pipelines}
+          />
         </View>
       </ScrollView>
 
@@ -471,7 +576,7 @@ export default function DashboardScreen() {
               ) : (
                 <>
                   <LogOut size={16} color={C.danger} strokeWidth={2} style={{ marginRight: 6 }} />
-                  <Text style={modalStyles.logoutText}>Log Out from Portal</Text>
+                  <Text style={modalStyles.logoutText}>Log Out</Text>
                 </>
               )}
             </TouchableOpacity>

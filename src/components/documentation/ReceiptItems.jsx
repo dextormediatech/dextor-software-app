@@ -111,45 +111,76 @@ export function ReceiptTile({ item, onPress, onShare }) {
 
 export function getReceiptTableColumns({ onShare, onDelete }) {
   return [
-    { key: 'receiptNumber', label: 'Receipt #', width: 100 },
+    {
+      key: 'receiptNumber',
+      title: 'Receipt',
+      width: 130,
+      render: (item) => (
+        <View>
+          <Text style={styles.tablePrimary} numberOfLines={1}>
+            {item.receiptNumber || 'REC'}
+          </Text>
+          <Text style={styles.tableSub} numberOfLines={1}>
+            {item.invoiceNumber ? `Inv: ${item.invoiceNumber}` : 'Manual'}
+          </Text>
+        </View>
+      ),
+    },
     {
       key: 'client',
-      label: 'Client',
-      flex: 1.4,
-      render: (item) =>
-        item.clientDetails?.organizationName || item.clientDetails?.clientName || '—',
+      title: 'Client',
+      width: 150,
+      render: (item) => (
+        <Text style={styles.tablePrimary} numberOfLines={1}>
+          {item.clientDetails?.organizationName || item.clientDetails?.clientName || '—'}
+        </Text>
+      ),
     },
     {
-      key: 'invoiceNumber',
-      label: 'Invoice #',
-      width: 100,
-      render: (item) => item.invoiceNumber || 'Manual',
+      key: 'paymentMode',
+      title: 'Mode',
+      width: 120,
+      render: (item) => (
+        <Text style={styles.tableSub} numberOfLines={1}>
+          {item.paymentMode || 'Cash'}
+        </Text>
+      ),
     },
-    { key: 'paymentMode', label: 'Mode', width: 130 },
     {
       key: 'paymentAmount',
-      label: 'Received',
-      width: 115,
-      render: (item) => formatAmount(item.paymentAmount),
+      title: 'Received',
+      width: 110,
+      render: (item) => (
+        <Text style={[styles.tablePrimary, { color: '#15803D' }]} numberOfLines={1}>
+          {formatAmount(item.paymentAmount)}
+        </Text>
+      ),
     },
     {
       key: 'balanceAmount',
-      label: 'Balance',
-      width: 110,
-      render: (item) =>
-        item.invoiceNumber ? formatAmount(item.balanceAmount || 0) : '—',
+      title: 'Balance',
+      width: 105,
+      render: (item) => (
+        <Text style={styles.tableSub} numberOfLines={1}>
+          {item.invoiceNumber ? formatAmount(item.balanceAmount || 0) : '—'}
+        </Text>
+      ),
     },
     {
       key: 'actions',
-      label: 'Actions',
-      width: 100,
-      renderCell: (item) => (
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <TouchableOpacity onPress={() => onShare(item)}>
-            <Share2 size={16} color={C.caramelText} />
+      title: 'Actions',
+      width: 90,
+      align: 'right',
+      render: (item) => (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TouchableOpacity style={styles.tableActionBtn} onPress={() => onShare(item)}>
+            <Share2 size={13} color={C.caramelText} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => onDelete(item)}>
-            <Trash2 size={16} color={C.danger} />
+          <TouchableOpacity
+            style={[styles.tableActionBtn, { backgroundColor: C.dangerBg }]}
+            onPress={() => onDelete(item)}
+          >
+            <Trash2 size={13} color={C.danger} />
           </TouchableOpacity>
         </View>
       ),
@@ -276,4 +307,23 @@ const styles = StyleSheet.create({
   tileTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tileTitle: { fontSize: 14, fontFamily: 'Outfit-Bold', color: C.text },
   tileRight: { alignItems: 'flex-end', gap: 8 },
+  tablePrimary: {
+    fontSize: 13,
+    fontFamily: 'Outfit-SemiBold',
+    color: C.text,
+  },
+  tableSub: {
+    fontSize: 11.5,
+    fontFamily: 'Outfit-Regular',
+    color: C.textSub,
+    marginTop: 1,
+  },
+  tableActionBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: C.caramelBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

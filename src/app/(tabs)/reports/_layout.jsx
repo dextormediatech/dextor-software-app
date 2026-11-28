@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { TrendingUp, Users } from 'lucide-react-native';
+import { IndianRupee, AlertCircle } from 'lucide-react-native';
 import NestedBottomTabBar from '@/components/ui/NestedBottomTabBar';
 
 export default function ReportsLayout() {
@@ -13,18 +13,18 @@ export default function ReportsLayout() {
       <Tabs.Screen
         name="sales"
         options={{
-          title: 'Sales',
+          title: 'Revenue',
           tabBarIcon: ({ color, focused }) => (
-            <TrendingUp size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+            <IndianRupee size={20} color={color} strokeWidth={focused ? 2.4 : 1.8} />
           ),
         }}
       />
       <Tabs.Screen
         name="clients"
         options={{
-          title: 'Clients',
+          title: 'Outstanding',
           tabBarIcon: ({ color, focused }) => (
-            <Users size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+            <AlertCircle size={20} color={color} strokeWidth={focused ? 2.4 : 1.8} />
           ),
         }}
       />

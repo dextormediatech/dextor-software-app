@@ -16,6 +16,7 @@ import * as Print from 'expo-print';
 import { shareOrPrintPdf } from '@/utils/pdfShare';
 import {
   X,
+  ArrowLeft,
   Plus,
   Trash2,
   Link2,
@@ -38,10 +39,11 @@ const DEFAULT_INVOICE_NOTES =
 const EMPTY_ITEM = () => ({ title: '', description: '', amount: '' });
 
 export default function InvoiceFormModal({
-  visible,
+  visible = true,
   editingInvoice,
   onClose,
   onSaved,
+  asScreen = false,
 }) {
   const isEdit = Boolean(editingInvoice);
   const [submitting, setSubmitting] = useState(false);
@@ -300,22 +302,23 @@ export default function InvoiceFormModal({
     }
   };
 
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={onClose}
-    >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>
-            {isEdit ? `Edit ${editingInvoice?.invoiceNumber}` : 'Create Invoice'}
-          </Text>
+  const content = (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        {asScreen ? (
+          <TouchableOpacity onPress={onClose} hitSlop={10} style={styles.closeBtn}>
+            <ArrowLeft size={20} color={C.text} />
+          </TouchableOpacity>
+        ) : null}
+        <Text style={[styles.headerTitle, asScreen && { flex: 1, marginLeft: 10 }]}>
+          {isEdit ? `Edit ${editingInvoice?.invoiceNumber}` : 'Create Invoice'}
+        </Text>
+        {!asScreen ? (
           <TouchableOpacity onPress={onClose} hitSlop={10} style={styles.closeBtn}>
             <X size={20} color={C.text} />
           </TouchableOpacity>
-        </View>
+        ) : null}
+      </View>
 
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -546,6 +549,18 @@ export default function InvoiceFormModal({
           </TouchableOpacity>
         </View>
       </SafeAreaView>
+  );
+
+  if (asScreen) return content;
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
+      onRequestClose={onClose}
+    >
+      {content}
     </Modal>
   );
 }

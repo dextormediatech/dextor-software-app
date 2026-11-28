@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { View, Alert, StatusBar, StyleSheet } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, FileCheck } from 'lucide-react-native';
 import { shareOrPrintPdf } from '@/utils/pdfShare';
@@ -16,7 +17,6 @@ import {
   ReceiptTile,
   getReceiptTableColumns,
 } from '@/components/documentation/ReceiptItems';
-import ReceiptFormModal from '@/components/documentation/ReceiptFormModal';
 import ReceiptDetailModal from '@/components/documentation/ReceiptDetailModal';
 import { buildReceiptHtml } from '@/components/documentation/receiptPdfTemplate';
 
@@ -27,10 +27,9 @@ export default function ReceiptsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
 
-  const [formOpen, setFormOpen] = useState(false);
   const [detailReceipt, setDetailReceipt] = useState(null);
 
-  const openNewModal = () => setFormOpen(true);
+  const openNewModal = () => router.push('/documentation/receipt-form');
 
   const fetchReceipts = useCallback(async (isRefresh = false) => {
     try {
@@ -51,9 +50,11 @@ export default function ReceiptsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchReceipts();
-  }, [fetchReceipts]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchReceipts(receipts.length > 0);
+    }, [fetchReceipts])
+  );
 
   const filtered = useMemo(() => {
     if (!search.trim()) return receipts;
@@ -195,12 +196,6 @@ export default function ReceiptsScreen() {
             onAction={search ? () => setSearch('') : openNewModal}
           />
         }
-      />
-
-      <ReceiptFormModal
-        visible={formOpen}
-        onClose={() => setFormOpen(false)}
-        onSaved={() => fetchReceipts(true)}
       />
 
       <ReceiptDetailModal

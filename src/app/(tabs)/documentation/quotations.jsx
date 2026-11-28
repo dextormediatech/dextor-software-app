@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { View, Alert, StatusBar, StyleSheet } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, FileSpreadsheet } from 'lucide-react-native';
 import { shareOrPrintPdf } from '@/utils/pdfShare';
@@ -16,7 +17,6 @@ import {
   QuotationTile,
   getQuotationTableColumns,
 } from '@/components/documentation/QuotationItems';
-import QuotationFormModal from '@/components/documentation/QuotationFormModal';
 import QuotationDetailModal from '@/components/documentation/QuotationDetailModal';
 import { buildQuotationHtml } from '@/components/documentation/quotationPdfTemplate';
 
@@ -27,18 +27,17 @@ export default function QuotationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingQuotation, setEditingQuotation] = useState(null);
   const [detailQuotation, setDetailQuotation] = useState(null);
 
   const openNewModal = () => {
-    setEditingQuotation(null);
-    setFormOpen(true);
+    router.push('/documentation/quotation-form');
   };
 
   const openEditModal = (quotation) => {
-    setEditingQuotation(quotation);
-    setFormOpen(true);
+    router.push({
+      pathname: '/documentation/quotation-form',
+      params: { id: quotation._id },
+    });
   };
 
   const fetchQuotations = useCallback(async (isRefresh = false) => {
@@ -60,9 +59,11 @@ export default function QuotationsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchQuotations();
-  }, [fetchQuotations]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchQuotations(quotations.length > 0);
+    }, [fetchQuotations])
+  );
 
   const filtered = useMemo(() => {
     if (!search.trim()) return quotations;
@@ -204,13 +205,6 @@ export default function QuotationsScreen() {
             onAction={search ? () => setSearch('') : openNewModal}
           />
         }
-      />
-
-      <QuotationFormModal
-        visible={formOpen}
-        editingQuotation={editingQuotation}
-        onClose={() => setFormOpen(false)}
-        onSaved={() => fetchQuotations(true)}
       />
 
       <QuotationDetailModal

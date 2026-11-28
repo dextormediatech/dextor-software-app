@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { View, Alert, StatusBar, StyleSheet } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Receipt } from 'lucide-react-native';
 import { shareOrPrintPdf } from '@/utils/pdfShare';
@@ -16,7 +17,6 @@ import {
   InvoiceTile,
   getInvoiceTableColumns,
 } from '@/components/documentation/InvoiceItems';
-import InvoiceFormModal from '@/components/documentation/InvoiceFormModal';
 import InvoiceDetailModal from '@/components/documentation/InvoiceDetailModal';
 import { buildInvoiceHtml } from '@/components/documentation/invoicePdfTemplate';
 
@@ -27,18 +27,17 @@ export default function InvoicesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingInvoice, setEditingInvoice] = useState(null);
   const [detailInvoice, setDetailInvoice] = useState(null);
 
   const openNewModal = () => {
-    setEditingInvoice(null);
-    setFormOpen(true);
+    router.push('/documentation/invoice-form');
   };
 
   const openEditModal = (invoice) => {
-    setEditingInvoice(invoice);
-    setFormOpen(true);
+    router.push({
+      pathname: '/documentation/invoice-form',
+      params: { id: invoice._id },
+    });
   };
 
   const fetchInvoices = useCallback(async (isRefresh = false) => {
@@ -60,9 +59,11 @@ export default function InvoicesScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchInvoices();
-  }, [fetchInvoices]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchInvoices(invoices.length > 0);
+    }, [fetchInvoices])
+  );
 
   const filtered = useMemo(() => {
     if (!search.trim()) return invoices;
@@ -206,16 +207,6 @@ export default function InvoicesScreen() {
             onAction={search ? () => setSearch('') : openNewModal}
           />
         }
-      />
-
-      <InvoiceFormModal
-        visible={formOpen}
-        editingInvoice={editingInvoice}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingInvoice(null);
-        }}
-        onSaved={() => fetchInvoices(true)}
       />
 
       <InvoiceDetailModal

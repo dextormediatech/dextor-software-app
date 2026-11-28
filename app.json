@@ -44,7 +44,8 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-notifications"
     ],
     "fonts": [
       "./assets/fonts/Outfit-Regular.ttf",
@@ -65,6 +66,12 @@
       "eas": {
         "projectId": "2ecd8979-6f44-4f4d-b6ab-3ede2b0c9f9c"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2ecd8979-6f44-4f4d-b6ab-3ede2b0c9f9c"
     }
   }
 }

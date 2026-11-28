@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import { shareOrPrintPdf } from '@/utils/pdfShare';
-import { X, Link2, FileEdit, IndianRupee } from 'lucide-react-native';
+import { X, ArrowLeft, Link2, FileEdit, IndianRupee } from 'lucide-react-native';
 
 import { C, formatAmount, getTodayIso } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
@@ -28,7 +28,7 @@ import { buildReceiptHtml } from './receiptPdfTemplate';
 const PAYMENT_MODES = ['Cash', 'UPI/Net Banking', 'Cheque', 'Part-Pay'];
 const SECONDARY_MODES = ['UPI/Net Banking', 'Cheque'];
 
-export default function ReceiptFormModal({ visible, onClose, onSaved }) {
+export default function ReceiptFormModal({ visible = true, onClose, onSaved, asScreen = false }) {
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState('invoice'); // 'invoice' | 'manual'
 
@@ -252,20 +252,23 @@ export default function ReceiptFormModal({ visible, onClose, onSaved }) {
     }
   };
 
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={onClose}
-    >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>New Payment Receipt</Text>
+  const content = (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        {asScreen ? (
+          <TouchableOpacity onPress={onClose} hitSlop={10} style={styles.closeBtn}>
+            <ArrowLeft size={20} color={C.text} />
+          </TouchableOpacity>
+        ) : null}
+        <Text style={[styles.headerTitle, asScreen && { flex: 1, marginLeft: 10 }]}>
+          New Payment Receipt
+        </Text>
+        {!asScreen ? (
           <TouchableOpacity onPress={onClose} hitSlop={10} style={styles.closeBtn}>
             <X size={20} color={C.text} />
           </TouchableOpacity>
-        </View>
+        ) : null}
+      </View>
 
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -596,6 +599,18 @@ export default function ReceiptFormModal({ visible, onClose, onSaved }) {
           </TouchableOpacity>
         </View>
       </SafeAreaView>
+  );
+
+  if (asScreen) return content;
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
+      onRequestClose={onClose}
+    >
+      {content}
     </Modal>
   );
 }
