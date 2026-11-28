@@ -128,6 +128,12 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="bills"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }

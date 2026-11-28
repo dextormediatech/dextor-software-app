@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
-import QuotationFormModal from '@/components/documentation/QuotationFormModal';
+import QuotationFormModal from '@/components/documentation/Quotation/QuotationFormModal';
 
 export default function QuotationFormPage() {
   const { id } = useLocalSearchParams();

@@ -100,7 +100,7 @@ export default function LatestPipelinesCard({ pipelines = [] }) {
                           { color: past ? C.slateText : C.caramelText },
                         ]}
                       >
-                        {past ? 'Past' : 'Present'}
+                        {past ? 'Inactive' : 'Active'}
                       </Text>
                     </View>
                     {item.clientOrganization ? (

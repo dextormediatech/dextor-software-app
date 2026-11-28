@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -25,10 +25,17 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AtSign, KeyRound, Eye, EyeOff, ArrowRight } from 'lucide-react-native';
+import { AtSign, KeyRound, Eye, EyeOff, ArrowRight, Check } from 'lucide-react-native';
 
 import { ENDPOINTS } from '@/constants/api';
-import { storeTokens, storeUser } from '@/utils/storage';
+import {
+  storeTokens,
+  storeUser,
+  setSessionPersistence,
+  storeSavedUsername,
+  getSavedUsername,
+  getRememberMe,
+} from '@/utils/storage';
 import { toast } from '@/components/ui/ToastProvider';
 
 const { width, height } = Dimensions.get('window');
@@ -226,9 +233,19 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [userFocused, setUserFocused] = useState(false);
   const [passFocused, setPassFocused] = useState(false);
+
+  useEffect(() => {
+    Promise.all([getRememberMe(), getSavedUsername()]).then(([rem, savedUser]) => {
+      setRememberMe(rem);
+      if (rem && savedUser) {
+        setUsername(savedUser);
+      }
+    });
+  }, []);
 
   const shakeX = useSharedValue(0);
   const cardStyle = useAnimatedStyle(() => ({
@@ -257,7 +274,7 @@ export default function LoginScreen() {
       const res = await fetch(ENDPOINTS.LOGIN, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({ username: username.trim(), password, rememberMe }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -265,8 +282,10 @@ export default function LoginScreen() {
         toast.error('Access Denied', data.message || 'Invalid credentials.');
         return;
       }
-      await storeTokens(data.accessToken, data.refreshToken);
-      await storeUser(data.user);
+      await setSessionPersistence(rememberMe);
+      await storeTokens(data.accessToken, data.refreshToken, rememberMe);
+      await storeUser(data.user, rememberMe);
+      await storeSavedUsername(rememberMe ? username.trim() : '');
       router.replace('/(tabs)');
     } catch (err) {
       shake();
@@ -345,9 +364,6 @@ export default function LoginScreen() {
             {/* Credentials row */}
             <View style={[s.labelRow, { marginTop: 14 }]}>
               <Text style={s.fieldLabel}>Credentials</Text>
-              <TouchableOpacity>
-                <Text style={s.forgotText}>Forgot access key?</Text>
-              </TouchableOpacity>
             </View>
             <View style={[s.inputWrap, passFocused && s.inputFocused]}>
               <View style={{ width: 24, alignItems: 'center', justifyContent: 'center', marginRight: 6 }}>
@@ -367,6 +383,18 @@ export default function LoginScreen() {
                 {showPass ? <EyeOff size={16} color={C.textSub} /> : <Eye size={16} color={C.textSub} />}
               </TouchableOpacity>
             </View>
+
+            {/* Remember Me Toggle */}
+            <TouchableOpacity
+              style={s.rememberRow}
+              onPress={() => setRememberMe((r) => !r)}
+              activeOpacity={0.75}
+            >
+              <View style={[s.checkbox, rememberMe && s.checkboxChecked]}>
+                {rememberMe ? <Check size={12} color="#FFFFFF" strokeWidth={3} /> : null}
+              </View>
+              <Text style={s.rememberText}>Remember me</Text>
+            </TouchableOpacity>
 
             {/* CTA button */}
             <TouchableOpacity
@@ -520,11 +548,31 @@ const s = StyleSheet.create({
     letterSpacing: 0.8,
   },
 
-  // Forgot
-  forgotText: {
+  // Remember Me
+  rememberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    backgroundColor: C.inputBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: C.orange,
+    borderColor: C.orange,
+  },
+  rememberText: {
     fontFamily: 'Outfit-Medium',
-    fontSize: 13,
-    color: C.orange,
+    fontSize: 13.5,
+    color: C.textSub,
   },
 
   // Input

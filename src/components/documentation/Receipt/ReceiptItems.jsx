@@ -4,13 +4,14 @@ import {
   Building2,
   Calendar,
   Share2,
+  Pencil,
   Trash2,
   Link2,
   CreditCard,
 } from 'lucide-react-native';
 import { C, formatAmount, formatDisplayDate } from '@/constants/appTheme';
 
-export function ReceiptCard({ item, onPress, onShare, onDelete }) {
+export function ReceiptCard({ item, onPress, onShare, onEdit, onDelete }) {
   const cd = item.clientDetails || {};
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.85}>
@@ -72,6 +73,12 @@ export function ReceiptCard({ item, onPress, onShare, onDelete }) {
           <Share2 size={15} color={C.caramelText} />
           <Text style={styles.actionText}>PDF</Text>
         </TouchableOpacity>
+        {onEdit ? (
+          <TouchableOpacity style={styles.actionBtn} onPress={onEdit}>
+            <Pencil size={15} color={C.text} />
+            <Text style={styles.actionText}>Edit</Text>
+          </TouchableOpacity>
+        ) : null}
         {onDelete ? (
           <TouchableOpacity style={styles.actionBtn} onPress={onDelete}>
             <Trash2 size={15} color={C.danger} />
@@ -83,7 +90,7 @@ export function ReceiptCard({ item, onPress, onShare, onDelete }) {
   );
 }
 
-export function ReceiptTile({ item, onPress, onShare }) {
+export function ReceiptTile({ item, onPress, onShare, onEdit }) {
   const cd = item.clientDetails || {};
   return (
     <TouchableOpacity style={styles.tile} onPress={onPress} activeOpacity={0.85}>
@@ -101,15 +108,22 @@ export function ReceiptTile({ item, onPress, onShare }) {
       </View>
       <View style={styles.tileRight}>
         <Text style={styles.amountValue}>{formatAmount(item.paymentAmount)}</Text>
-        <TouchableOpacity onPress={onShare} hitSlop={8}>
-          <Share2 size={15} color={C.caramelText} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {onEdit ? (
+            <TouchableOpacity onPress={onEdit} hitSlop={8}>
+              <Pencil size={15} color={C.textSub} />
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity onPress={onShare} hitSlop={8}>
+            <Share2 size={15} color={C.caramelText} />
+          </TouchableOpacity>
+        </View>
       </View>
     </TouchableOpacity>
   );
 }
 
-export function getReceiptTableColumns({ onShare, onDelete }) {
+export function getReceiptTableColumns({ onShare, onEdit, onDelete }) {
   return [
     {
       key: 'receiptNumber',
@@ -169,13 +183,18 @@ export function getReceiptTableColumns({ onShare, onDelete }) {
     {
       key: 'actions',
       title: 'Actions',
-      width: 90,
+      width: 118,
       align: 'right',
       render: (item) => (
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <TouchableOpacity style={styles.tableActionBtn} onPress={() => onShare(item)}>
             <Share2 size={13} color={C.caramelText} />
           </TouchableOpacity>
+          {onEdit ? (
+            <TouchableOpacity style={styles.tableActionBtn} onPress={() => onEdit(item)}>
+              <Pencil size={13} color={C.text} />
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             style={[styles.tableActionBtn, { backgroundColor: C.dangerBg }]}
             onPress={() => onDelete(item)}

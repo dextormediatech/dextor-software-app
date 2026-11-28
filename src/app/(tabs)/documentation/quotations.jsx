@@ -8,6 +8,7 @@ import { shareOrPrintPdf } from '@/utils/pdfShare';
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached, invalidateCache } from '@/utils/cache';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import DataView from '@/components/DataView';
@@ -16,9 +17,9 @@ import {
   QuotationCard,
   QuotationTile,
   getQuotationTableColumns,
-} from '@/components/documentation/QuotationItems';
-import QuotationDetailModal from '@/components/documentation/QuotationDetailModal';
-import { buildQuotationHtml } from '@/components/documentation/quotationPdfTemplate';
+} from '@/components/documentation/Quotation/QuotationItems';
+import QuotationDetailModal from '@/components/documentation/Quotation/QuotationDetailModal';
+import { buildQuotationHtml } from '@/components/documentation/Quotation/quotationPdfTemplate';
 
 export default function QuotationsScreen() {
   const insets = useSafeAreaInsets();
@@ -41,18 +42,26 @@ export default function QuotationsScreen() {
   };
 
   const fetchQuotations = useCallback(async (isRefresh = false) => {
+    const cached = await getCached('quotations');
+    if (Array.isArray(cached) && !isRefresh) {
+      setQuotations(cached);
+      setLoading(false);
+    }
     try {
-      if (!isRefresh) setLoading(true);
+      if (!isRefresh && !cached) setLoading(true);
       const res = await authFetch(ENDPOINTS.GET_QUOTATIONS);
       const data = await res.json();
 
       if (res.status === 404) {
         setQuotations([]);
+        setCached('quotations', []);
         return;
       }
-      setQuotations(data.success && Array.isArray(data.data) ? data.data : []);
+      const list = data.success && Array.isArray(data.data) ? data.data : [];
+      setQuotations(list);
+      setCached('quotations', list);
     } catch {
-      toast.error('Connection Issue', 'Unable to fetch quotations right now.');
+      if (!cached) toast.error('Connection Issue', 'Unable to fetch quotations right now.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -97,6 +106,34 @@ export default function QuotationsScreen() {
       });
     } catch {
       toast.error('PDF Error', 'Unable to generate PDF for sharing.');
+    }
+  };
+
+  const handleToggleStatus = async (quotation, nextStatus) => {
+    const prevList = quotations;
+    setQuotations((prev) =>
+      prev.map((q) => (q._id === quotation._id ? { ...q, status: nextStatus } : q))
+    );
+    try {
+      const res = await authFetch(ENDPOINTS.UPDATE_QUOTATION_STATUS(quotation._id), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Could not update status');
+      }
+      if (data.data) {
+        setQuotations((prev) =>
+          prev.map((q) => (q._id === quotation._id ? data.data : q))
+        );
+      }
+      invalidateCache('quotations');
+      toast.success('Updated', `${quotation.quotationNumber} marked ${nextStatus}.`);
+    } catch (err) {
+      setQuotations(prevList);
+      toast.error('Update Failed', err.message || 'Unable to update quotation status.');
     }
   };
 
@@ -169,6 +206,7 @@ export default function QuotationsScreen() {
             onSharePdf={handleSharePdf}
             onEdit={openEditModal}
             onDelete={handleDelete}
+            onToggleStatus={handleToggleStatus}
           />
         )}
         renderTileItem={(item, index) => (
@@ -179,6 +217,7 @@ export default function QuotationsScreen() {
             onSharePdf={handleSharePdf}
             onEdit={openEditModal}
             onDelete={handleDelete}
+            onToggleStatus={handleToggleStatus}
           />
         )}
         tableColumns={getQuotationTableColumns({

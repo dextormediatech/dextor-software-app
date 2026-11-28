@@ -14,15 +14,17 @@ import {
   Platform,
   RefreshControl,
 } from 'react-native';
-import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeIn, SlideInRight } from 'react-native-reanimated';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getUser, clearSession, getRefreshToken } from '@/utils/storage';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached } from '@/utils/cache';
 import { ENDPOINTS } from '@/constants/api';
 import GreetingHero from '@/components/GreetingHero';
 import ClientRecurringPieChart from '@/components/dashboard/ClientRecurringPieChart';
 import LatestPipelinesCard from '@/components/dashboard/LatestPipelinesCard';
+import { DrawerAvatarButton } from '@/components/ui/AppDrawer';
 import {
   Users,
   TrendingUp,
@@ -37,6 +39,7 @@ import {
   Building2,
   Shield,
   FolderKanban,
+  ChevronRight,
 } from 'lucide-react-native';
 
 const { width } = Dimensions.get('window');
@@ -153,23 +156,47 @@ export default function DashboardScreen() {
   const [clients, setClients] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [pipelines, setPipelines] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [receipts, setReceipts] = useState([]);
+  const [bills, setBills] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchDashboardData = useCallback(async () => {
+    Promise.all([
+      getCached('clients'),
+      getCached('invoices'),
+      getCached('pipelines'),
+      getCached('projects'),
+      getCached('receipts'),
+      getCached('bills'),
+    ]).then(([cCached, iCached, pCached, projCached, recCached, billCached]) => {
+      if (Array.isArray(cCached)) setClients(cCached);
+      if (Array.isArray(iCached)) setInvoices(iCached);
+      if (Array.isArray(pCached)) setPipelines(pCached);
+      if (Array.isArray(projCached)) setProjects(projCached);
+      if (Array.isArray(recCached)) setReceipts(recCached);
+      if (Array.isArray(billCached)) setBills(billCached);
+    });
+
     try {
-      const [clientsRes, invoicesRes, pipelinesRes] = await Promise.all([
+      const [clientsRes, invoicesRes, pipelinesRes, projectsRes, receiptsRes, billsRes] = await Promise.all([
         authFetch(ENDPOINTS.GET_CLIENTS).catch(() => null),
         authFetch(ENDPOINTS.GET_INVOICES).catch(() => null),
         authFetch(ENDPOINTS.GET_PIPELINES).catch(() => null),
+        authFetch(ENDPOINTS.GET_PROJECTS).catch(() => null),
+        authFetch(ENDPOINTS.GET_RECEIPTS).catch(() => null),
+        authFetch(ENDPOINTS.GET_BILLS).catch(() => null),
       ]);
 
       if (clientsRes) {
         if (clientsRes.status === 404) {
           setClients([]);
+          setCached('clients', []);
         } else {
           const cData = await clientsRes.json();
           if (cData.success && Array.isArray(cData.data)) {
             setClients(cData.data);
+            setCached('clients', cData.data);
           }
         }
       }
@@ -177,10 +204,12 @@ export default function DashboardScreen() {
       if (invoicesRes) {
         if (invoicesRes.status === 404) {
           setInvoices([]);
+          setCached('invoices', []);
         } else {
           const iData = await invoicesRes.json();
           if (iData.success && Array.isArray(iData.data)) {
             setInvoices(iData.data);
+            setCached('invoices', iData.data);
           }
         }
       }
@@ -188,10 +217,51 @@ export default function DashboardScreen() {
       if (pipelinesRes) {
         if (pipelinesRes.status === 404) {
           setPipelines([]);
+          setCached('pipelines', []);
         } else {
           const pData = await pipelinesRes.json();
           if (pData.success && Array.isArray(pData.data)) {
             setPipelines(pData.data);
+            setCached('pipelines', pData.data);
+          }
+        }
+      }
+
+      if (projectsRes) {
+        if (projectsRes.status === 404) {
+          setProjects([]);
+          setCached('projects', []);
+        } else {
+          const prData = await projectsRes.json();
+          if (prData.success && Array.isArray(prData.data)) {
+            setProjects(prData.data);
+            setCached('projects', prData.data);
+          }
+        }
+      }
+
+      if (receiptsRes) {
+        if (receiptsRes.status === 404) {
+          setReceipts([]);
+          setCached('receipts', []);
+        } else {
+          const rData = await receiptsRes.json();
+          if (rData.success && Array.isArray(rData.data)) {
+            setReceipts(rData.data);
+            setCached('receipts', rData.data);
+          }
+        }
+      }
+
+      if (billsRes) {
+        if (billsRes.status === 404) {
+          setBills([]);
+          setCached('bills', []);
+        } else {
+          const bData = await billsRes.json();
+          if (bData.success && Array.isArray(bData.data)) {
+            setBills(bData.data);
+            setCached('bills', bData.data);
           }
         }
       }
@@ -277,10 +347,19 @@ export default function DashboardScreen() {
       return !Number.isNaN(dt.getTime()) && dt.getMonth() === curMonth && dt.getFullYear() === curYear;
     }).length;
 
-    const totalRevenue = activeClients.reduce(
-      (sum, c) => sum + (Number(c.projectAmount) || 0),
+    const projectCollection = projects.reduce(
+      (sum, p) => sum + (Number(p.paymentAmount) || 0),
       0
     );
+    const receiptCollection = receipts.reduce(
+      (sum, r) => sum + (Number(r.paymentAmount) || 0),
+      0
+    );
+    const billsMargin = bills.reduce(
+      (sum, b) => sum + ((Number(b.sellingPrice) || 0) - (Number(b.inhousePrice) || 0)),
+      0
+    );
+    const totalRevenue = projectCollection + receiptCollection + billsMargin;
     const recurringCount = activeClients.filter((c) => Boolean(c.isRecurringService)).length;
 
     return {
@@ -290,7 +369,7 @@ export default function DashboardScreen() {
       revenueFormatted: formatCompactInr(totalRevenue),
       recurringCount,
     };
-  }, [clients]);
+  }, [clients, projects, receipts, bills]);
 
   const handleLogout = async () => {
     Alert.alert(
@@ -366,13 +445,7 @@ export default function DashboardScreen() {
             </View>
 
             {/* User Initials Avatar Button */}
-            <TouchableOpacity
-              style={s.avatarWrap}
-              onPress={() => setShowProfileModal(true)}
-              activeOpacity={0.8}
-            >
-              <Text style={s.avatarInitials}>{initials}</Text>
-            </TouchableOpacity>
+            <DrawerAvatarButton />
           </View>
 
           {/* Greeting Hero */}
@@ -403,11 +476,7 @@ export default function DashboardScreen() {
                 IconComponent={TrendingUp}
                 iconColor={C.caramelText}
                 value={clientMetrics.revenueFormatted}
-                badgeText={
-                  clientMetrics.recurringCount > 0
-                    ? `${clientMetrics.recurringCount} recurring`
-                    : 'Project value'
-                }
+                badgeText="Overall revenue"
                 badgeType="caramel"
                 delay={150}
                 onPress={() => router.push('/(tabs)/reports')}
@@ -441,50 +510,6 @@ export default function DashboardScreen() {
             </View>
           </View>
 
-          {/* Quick Action Buttons */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.actionScrollContent}
-            style={s.actionScroll}
-          >
-            <TouchableOpacity
-              style={s.actionPill}
-              onPress={() => router.push('/pipelines/pipeline-form')}
-              activeOpacity={0.8}
-            >
-              <CheckSquare size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
-              <Text style={s.actionPillText}>Add Pipeline</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={s.actionPill}
-              onPress={() => router.push('/leads')}
-              activeOpacity={0.8}
-            >
-              <Users2 size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
-              <Text style={s.actionPillText}>Leads</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={s.actionPill}
-              onPress={() => router.push('/projects')}
-              activeOpacity={0.8}
-            >
-              <FolderKanban size={13} color={C.text} strokeWidth={2} style={{ marginRight: 2 }} />
-              <Text style={s.actionPillText}>Projects</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={s.actionPill}
-              onPress={() => router.push('/(tabs)/documentation/invoice')}
-              activeOpacity={0.8}
-            >
-              <Receipt size={13} color={C.coral} strokeWidth={2} style={{ marginRight: 2 }} />
-              <Text style={s.actionPillText}>Invoice</Text>
-            </TouchableOpacity>
-          </ScrollView>
-
           {/* Client Engagement Pie Chart */}
           <ClientRecurringPieChart clients={clients} />
 
@@ -495,23 +520,32 @@ export default function DashboardScreen() {
         </View>
       </ScrollView>
 
-      {/* ── User Profile Dialog Modal ─────────────────────────────────────── */}
+      {/* ── Slide-Out Navigation & Profile Drawer ──────────────────────────── */}
       <Modal
         visible={showProfileModal}
         transparent
         animationType="fade"
         onRequestClose={() => setShowProfileModal(false)}
       >
-        <View style={modalStyles.backdrop}>
+        <View style={modalStyles.drawerBackdrop}>
           <TouchableOpacity
             style={modalStyles.overlayTouch}
             activeOpacity={1}
             onPress={() => setShowProfileModal(false)}
           />
 
-          <View style={modalStyles.dialog}>
+          <Animated.View
+            entering={SlideInRight.duration(220)}
+            style={[
+              modalStyles.drawerPanel,
+              {
+                paddingTop: Math.max(insets.top, 16) + 8,
+                paddingBottom: Math.max(insets.bottom, 16) + 8,
+              },
+            ]}
+          >
             <View style={modalStyles.header}>
-              <Text style={modalStyles.dialogTitle}>User Profile</Text>
+              <Text style={modalStyles.dialogTitle}>Menu &amp; Profile</Text>
               <TouchableOpacity
                 onPress={() => setShowProfileModal(false)}
                 style={modalStyles.closeBtn}
@@ -540,28 +574,93 @@ export default function DashboardScreen() {
               </View>
             </View>
 
-            <View style={modalStyles.infoSection}>
-              {user?.department ? (
-                <View style={modalStyles.infoRow}>
-                  <Text style={modalStyles.infoLabel}>Department</Text>
-                  <Text style={modalStyles.infoValue}>{user.department}</Text>
-                </View>
-              ) : null}
-
-              {user?.phoneNumber ? (
-                <View style={modalStyles.infoRow}>
-                  <Text style={modalStyles.infoLabel}>Phone</Text>
-                  <Text style={modalStyles.infoValue}>{user.phoneNumber}</Text>
-                </View>
-              ) : null}
-
-              <View style={modalStyles.infoRow}>
-                <Text style={modalStyles.infoLabel}>System Role</Text>
-                <Text style={modalStyles.infoValue}>
-                  {user?.role ? user.role.toUpperCase() : 'STAFF'}
-                </Text>
+            {(user?.department || user?.phoneNumber) ? (
+              <View style={modalStyles.infoSection}>
+                {user?.department ? (
+                  <View style={modalStyles.infoRow}>
+                    <Text style={modalStyles.infoLabel}>Department</Text>
+                    <Text style={modalStyles.infoValue}>{user.department}</Text>
+                  </View>
+                ) : null}
+                {user?.phoneNumber ? (
+                  <View style={modalStyles.infoRow}>
+                    <Text style={modalStyles.infoLabel}>Phone</Text>
+                    <Text style={modalStyles.infoValue}>{user.phoneNumber}</Text>
+                  </View>
+                ) : null}
               </View>
-            </View>
+            ) : null}
+
+            <View style={modalStyles.divider} />
+
+            {/* Drawer Navigation Links */}
+            <ScrollView
+              style={modalStyles.drawerNavScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={modalStyles.drawerSectionLabel}>MODULES</Text>
+              {[
+                {
+                  label: 'Pipelines',
+                  sub: 'Meetings & reminders',
+                  route: '/pipelines',
+                  Icon: CalendarClock,
+                  color: C.coralText,
+                  bg: C.coralBg,
+                },
+                {
+                  label: 'Leads',
+                  sub: 'Prospective organizations',
+                  route: '/leads',
+                  Icon: Users2,
+                  color: C.caramelText,
+                  bg: C.caramelBg,
+                },
+                {
+                  label: 'Projects',
+                  sub: 'Client scope & payments',
+                  route: '/projects',
+                  Icon: FolderKanban,
+                  color: '#1D4ED8',
+                  bg: '#DBEAFE',
+                },
+                {
+                  label: 'Vendor Bills',
+                  sub: 'Third-party vendor services',
+                  route: '/bills',
+                  Icon: Receipt,
+                  color: '#059669',
+                  bg: '#DCFCE7',
+                },
+                {
+                  label: 'Invoices',
+                  sub: 'Billing & payment status',
+                  route: '/(tabs)/documentation/invoice',
+                  Icon: CheckSquare,
+                  color: C.text,
+                  bg: '#F3F5F9',
+                },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.route}
+                  style={modalStyles.drawerNavItem}
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    setShowProfileModal(false);
+                    router.push(item.route);
+                  }}
+                >
+                  <View style={[modalStyles.drawerIconWrap, { backgroundColor: item.bg }]}>
+                    <item.Icon size={16} color={item.color} strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={modalStyles.drawerNavTitle}>{item.label}</Text>
+                    <Text style={modalStyles.drawerNavSub}>{item.sub}</Text>
+                  </View>
+                  <ChevronRight size={15} color={C.textMuted} />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             <View style={modalStyles.divider} />
 
@@ -580,7 +679,7 @@ export default function DashboardScreen() {
                 </>
               )}
             </TouchableOpacity>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </View>
@@ -992,29 +1091,67 @@ const s = StyleSheet.create({
 
 // ── Modal Styles ──────────────────────────────────────────────────────────────
 const modalStyles = StyleSheet.create({
-  backdrop: {
+  drawerBackdrop: {
     flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
   },
   overlayTouch: {
     ...StyleSheet.absoluteFillObject,
   },
-  dialog: {
-    width: '100%',
-    maxWidth: 380,
+  drawerPanel: {
+    width: Math.min(width * 0.82, 320),
+    height: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 22,
+    paddingHorizontal: 20,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 24,
-    elevation: 8,
+    shadowOffset: { width: -6, height: 0 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 12,
+    borderLeftWidth: 1,
+    borderLeftColor: '#EEF0F6',
+  },
+  drawerNavScroll: {
+    flex: 1,
+    marginBottom: 12,
+  },
+  drawerSectionLabel: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 10.5,
+    color: '#9DA6B9',
+    letterSpacing: 0.8,
+    marginBottom: 8,
+  },
+  drawerNavItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    marginBottom: 6,
+    backgroundColor: '#F8F9FC',
     borderWidth: 1,
     borderColor: '#EEF0F6',
+  },
+  drawerIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  drawerNavTitle: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 14,
+    color: '#111625',
+  },
+  drawerNavSub: {
+    fontFamily: 'Outfit-Regular',
+    fontSize: 11.5,
+    color: '#7B8497',
   },
   header: {
     flexDirection: 'row',

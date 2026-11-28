@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text, Image, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
-import { Search, X } from 'lucide-react-native';
+import { Search, X, Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '@/constants/appTheme';
+import { DrawerAvatarButton } from '@/components/ui/AppDrawer';
 
 export default function PageHeader({
   navTitle,
@@ -32,18 +33,24 @@ export default function PageHeader({
             <Text style={s.navTitle}>{navTitle}</Text>
           </View>
 
-          {actionLabel && onActionPress ? (
-            <TouchableOpacity style={s.addBtn} onPress={onActionPress} activeOpacity={0.85}>
-              {actionIcon || null}
-              <Text style={s.addBtnText}>{actionLabel}</Text>
-            </TouchableOpacity>
-          ) : null}
+          <View style={s.navRight}>
+            <DrawerAvatarButton />
+          </View>
         </View>
 
-        {/* Heading */}
+        {/* Heading & Section Action */}
         <View style={s.titleRow}>
-          <Text style={s.pageHeading}>{heading}</Text>
-          {subtitle ? <Text style={s.pageSub}>{subtitle}</Text> : null}
+          <View style={s.titleLeft}>
+            <Text style={s.pageHeading}>{heading}</Text>
+            {subtitle ? <Text style={s.pageSub}>{subtitle}</Text> : null}
+          </View>
+
+          {(actionLabel || onActionPress) && onActionPress ? (
+            <TouchableOpacity style={s.addBtn} onPress={onActionPress} activeOpacity={0.85}>
+              <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+              <Text style={s.addBtnText}>New</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         {/* Optional slot (e.g. summary stats strip) */}
@@ -94,6 +101,11 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  navRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   logoImg: {
     width: 32,
     height: 32,
@@ -109,10 +121,11 @@ const s = StyleSheet.create({
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
     backgroundColor: C.caramel,
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingVertical: 9,
+    borderRadius: 12,
     shadowColor: C.caramel,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
@@ -125,7 +138,14 @@ const s = StyleSheet.create({
     color: '#FFFFFF',
   },
   titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
     marginBottom: 14,
+  },
+  titleLeft: {
+    flex: 1,
   },
   pageHeading: {
     fontFamily: 'Outfit-Bold',

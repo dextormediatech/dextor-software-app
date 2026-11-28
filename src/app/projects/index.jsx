@@ -27,8 +27,10 @@ import {
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached } from '@/utils/cache';
 import { toast } from '@/components/ui/ToastProvider';
 import DataView from '@/components/DataView';
+import { DrawerAvatarButton } from '@/components/ui/AppDrawer';
 
 const STATUS_FILTERS = ['All', 'In process', 'On hold', 'Completed'];
 
@@ -52,17 +54,25 @@ export default function ProjectsScreen() {
   const [search, setSearch] = useState('');
 
   const fetchProjects = useCallback(async (isRefresh = false) => {
+    const cached = await getCached('projects');
+    if (Array.isArray(cached) && !isRefresh) {
+      setProjects(cached);
+      setLoading(false);
+    }
     try {
-      if (!isRefresh) setLoading(true);
+      if (!isRefresh && !cached) setLoading(true);
       const res = await authFetch(ENDPOINTS.GET_PROJECTS);
       if (res.status === 404) {
         setProjects([]);
+        setCached('projects', []);
         return;
       }
       const data = await res.json();
-      setProjects(data.success && Array.isArray(data.data) ? data.data : []);
+      const list = data.success && Array.isArray(data.data) ? data.data : [];
+      setProjects(list);
+      setCached('projects', list);
     } catch {
-      toast.error('Connection Issue', 'Unable to fetch projects.');
+      if (!cached) toast.error('Connection Issue', 'Unable to fetch projects.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -403,26 +413,30 @@ export default function ProjectsScreen() {
           <Text style={s.headerTitle}>Projects</Text>
           <Text style={s.headerSub}>Client projects, timelines &amp; payment tracking</Text>
         </View>
+        <DrawerAvatarButton />
+      </View>
+
+      {/* Search Bar & New Button */}
+      <View style={s.sectionBar}>
+        <View style={s.searchWrap}>
+          <Search size={15} color={C.textMuted} />
+          <TextInput
+            style={s.searchInput}
+            placeholder="Search by project, client or service..."
+            placeholderTextColor={C.textMuted}
+            value={search}
+            onChangeText={setSearch}
+          />
+        </View>
+
         <TouchableOpacity
           style={s.addBtn}
           onPress={() => router.push('/projects/project-form')}
           activeOpacity={0.85}
         >
-          <Plus size={14} color="#FFFFFF" strokeWidth={2.4} />
-          <Text style={s.addBtnText}>New Project</Text>
+          <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+          <Text style={s.addBtnText}>New</Text>
         </TouchableOpacity>
-      </View>
-
-      {/* Search Bar */}
-      <View style={s.searchWrap}>
-        <Search size={15} color={C.textMuted} />
-        <TextInput
-          style={s.searchInput}
-          placeholder="Search by project, client or service..."
-          placeholderTextColor={C.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
       </View>
 
       {/* Status Filters */}
@@ -512,21 +526,27 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: C.caramel,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
   addBtnText: {
     fontFamily: 'Outfit-SemiBold',
-    fontSize: 12.5,
+    fontSize: 13,
     color: '#FFFFFF',
   },
+  sectionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 18,
+    marginTop: 12,
+  },
   searchWrap: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginHorizontal: 18,
-    marginTop: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 12,

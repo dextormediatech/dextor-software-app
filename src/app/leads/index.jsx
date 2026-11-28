@@ -25,8 +25,10 @@ import {
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached } from '@/utils/cache';
 import { toast } from '@/components/ui/ToastProvider';
 import DataView from '@/components/DataView';
+import { DrawerAvatarButton } from '@/components/ui/AppDrawer';
 
 const FILTERS = ['All', 'On hold', 'Client'];
 
@@ -37,17 +39,25 @@ export default function LeadsScreen() {
   const [filter, setFilter] = useState('All');
 
   const fetchLeads = useCallback(async (isRefresh = false) => {
+    const cached = await getCached('leads');
+    if (Array.isArray(cached) && !isRefresh) {
+      setLeads(cached);
+      setLoading(false);
+    }
     try {
-      if (!isRefresh) setLoading(true);
+      if (!isRefresh && !cached) setLoading(true);
       const res = await authFetch(ENDPOINTS.GET_LEADS);
       if (res.status === 404) {
         setLeads([]);
+        setCached('leads', []);
         return;
       }
       const data = await res.json();
-      setLeads(data.success && Array.isArray(data.data) ? data.data : []);
+      const list = data.success && Array.isArray(data.data) ? data.data : [];
+      setLeads(list);
+      setCached('leads', list);
     } catch {
-      toast.error('Connection Issue', 'Unable to fetch leads.');
+      if (!cached) toast.error('Connection Issue', 'Unable to fetch leads.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -344,29 +354,33 @@ export default function LeadsScreen() {
           <Text style={s.headerTitle}>Leads Management</Text>
           <Text style={s.headerSub}>Interested organizations &amp; prospects</Text>
         </View>
+        <DrawerAvatarButton />
+      </View>
+
+      <View style={s.sectionBar}>
+        <View style={s.filterRow}>
+          {FILTERS.map((f) => {
+            const active = filter === f;
+            return (
+              <TouchableOpacity
+                key={f}
+                style={[s.filterChip, active && s.filterChipActive]}
+                onPress={() => setFilter(f)}
+              >
+                <Text style={[s.filterText, active && s.filterTextActive]}>{f}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         <TouchableOpacity
           style={s.addBtn}
           onPress={() => router.push('/leads/lead-form')}
           activeOpacity={0.85}
         >
-          <Plus size={14} color="#FFFFFF" strokeWidth={2.4} />
-          <Text style={s.addBtnText}>New Lead</Text>
+          <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+          <Text style={s.addBtnText}>New</Text>
         </TouchableOpacity>
-      </View>
-
-      <View style={s.filterRow}>
-        {FILTERS.map((f) => {
-          const active = filter === f;
-          return (
-            <TouchableOpacity
-              key={f}
-              style={[s.filterChip, active && s.filterChipActive]}
-              onPress={() => setFilter(f)}
-            >
-              <Text style={[s.filterText, active && s.filterTextActive]}>{f}</Text>
-            </TouchableOpacity>
-          );
-        })}
       </View>
 
       <DataView
@@ -419,16 +433,24 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: C.caramelDark,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
   },
   addBtnText: { fontFamily: 'Outfit-Bold', fontSize: 13, color: '#FFFFFF' },
+  sectionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    gap: 10,
+  },
   filterRow: {
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    flex: 1,
+    flexWrap: 'wrap',
   },
   filterChip: {
     paddingHorizontal: 14,

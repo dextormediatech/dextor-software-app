@@ -4,16 +4,21 @@ const KEYS = {
   ACCESS_TOKEN: '@dextor_access_token',
   REFRESH_TOKEN: '@dextor_refresh_token',
   USER: '@dextor_user',
+  REMEMBER_ME: '@dextor_remember_me',
+  SAVED_USERNAME: '@dextor_saved_username',
 };
 
-// In-memory fallback in case Expo Go / native module is reloading or unavailable
+// In-memory store (used for fast reads and for non-persisted sessions when Remember Me is off)
 const memoryStore = new Map();
+let persistSession = true;
 
-const safeSet = async (key, val) => {
+const safeSet = async (key, val, persist = true) => {
   memoryStore.set(key, val);
   try {
-    if (AsyncStorage?.setItem) {
+    if (persist && AsyncStorage?.setItem) {
       await AsyncStorage.setItem(key, val);
+    } else if (!persist && AsyncStorage?.removeItem) {
+      await AsyncStorage.removeItem(key);
     }
   } catch (e) {
     console.warn('[Storage] AsyncStorage.setItem failed, using in-memory store:', e?.message);
@@ -21,10 +26,17 @@ const safeSet = async (key, val) => {
 };
 
 const safeGet = async (key) => {
+  if (memoryStore.has(key)) {
+    const mem = memoryStore.get(key);
+    if (mem !== null && mem !== undefined && mem !== '') return mem;
+  }
   try {
     if (AsyncStorage?.getItem) {
       const val = await AsyncStorage.getItem(key);
-      if (val !== null && val !== undefined) return val;
+      if (val !== null && val !== undefined) {
+        memoryStore.set(key, val);
+        return val;
+      }
     }
   } catch (e) {
     console.warn('[Storage] AsyncStorage.getItem failed, using in-memory store:', e?.message);
@@ -43,15 +55,44 @@ const safeRemove = async (key) => {
   }
 };
 
-export const storeTokens = async (accessToken, refreshToken) => {
+export const setSessionPersistence = async (remember) => {
+  persistSession = Boolean(remember);
+  await safeSet(KEYS.REMEMBER_ME, persistSession ? 'true' : 'false', true);
+};
+
+export const getRememberMe = async () => {
+  const val = await safeGet(KEYS.REMEMBER_ME);
+  return val === null ? true : val === 'true';
+};
+
+export const storeSavedUsername = async (username) => {
+  if (username) {
+    await safeSet(KEYS.SAVED_USERNAME, username, true);
+  } else {
+    await safeRemove(KEYS.SAVED_USERNAME);
+  }
+};
+
+export const getSavedUsername = async () => {
+  return (await safeGet(KEYS.SAVED_USERNAME)) || '';
+};
+
+export const storeTokens = async (accessToken, refreshToken, persistOverride = null) => {
+  const shouldPersist =
+    persistOverride !== null ? Boolean(persistOverride) : persistSession;
+  if (persistOverride !== null) {
+    persistSession = shouldPersist;
+  }
   await Promise.all([
-    safeSet(KEYS.ACCESS_TOKEN, accessToken || ''),
-    safeSet(KEYS.REFRESH_TOKEN, refreshToken || ''),
+    safeSet(KEYS.ACCESS_TOKEN, accessToken || '', shouldPersist),
+    safeSet(KEYS.REFRESH_TOKEN, refreshToken || '', shouldPersist),
   ]);
 };
 
-export const storeUser = async (user) => {
-  await safeSet(KEYS.USER, JSON.stringify(user));
+export const storeUser = async (user, persistOverride = null) => {
+  const shouldPersist =
+    persistOverride !== null ? Boolean(persistOverride) : persistSession;
+  await safeSet(KEYS.USER, JSON.stringify(user), shouldPersist);
 };
 
 export const getAccessToken = async () => {

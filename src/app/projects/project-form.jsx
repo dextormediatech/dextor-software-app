@@ -25,7 +25,6 @@ import {
   Briefcase,
   X,
   Check,
-  Lock,
 } from 'lucide-react-native';
 
 import { C } from '@/constants/appTheme';
@@ -34,6 +33,7 @@ import { authFetch } from '@/utils/authFetch';
 import FormField from '@/components/ui/FormField';
 import { toast } from '@/components/ui/ToastProvider';
 
+const PROJECT_SERVICES = ['Digital Marketing', 'Software Development'];
 const PROJECT_STATUSES = ['On hold', 'In process', 'Completed'];
 const PAYMENT_STATUSES = ['Unpaid', 'Partial', 'Paid'];
 
@@ -52,7 +52,7 @@ export default function ProjectFormPage() {
   const [projectTitle, setProjectTitle] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
   const [timeline, setTimeline] = useState('');
-  const [service, setService] = useState('');
+  const [service, setService] = useState('Digital Marketing');
   const [amount, setAmount] = useState('');
   const [status, setStatus] = useState('In process');
   const [paymentStatus, setPaymentStatus] = useState('Unpaid');
@@ -132,8 +132,9 @@ export default function ProjectFormPage() {
 
   const handleSelectClient = (client) => {
     setSelectedClient(client);
-    // Automatically fetch service from selected client details
-    setService(client.clientService || '');
+    if (client.clientService && PROJECT_SERVICES.includes(client.clientService)) {
+      setService(client.clientService);
+    }
     setClientModalOpen(false);
     setClientSearch('');
   };
@@ -199,6 +200,7 @@ export default function ProjectFormPage() {
         projectTitle: projectTitle.trim(),
         projectDescription: projectDescription.trim(),
         timeline: timeline.trim(),
+        service,
         amount: numericAmount,
         status,
         paymentStatus,
@@ -310,16 +312,23 @@ export default function ProjectFormPage() {
               onChangeText={setTimeline}
             />
 
-            {/* Service - Auto fetched from client details */}
+            {/* Service Selector */}
             <View style={s.sectionBlock}>
-              <View style={s.labelRow}>
-                <Text style={s.fieldLabel}>SERVICE</Text>
-              </View>
-              <View style={s.readOnlyField}>
-                <Briefcase size={15} color={service ? C.caramelText : C.textMuted} />
-                <Text style={[s.readOnlyText, !service && { color: C.textMuted }]}>
-                  {service || 'Select a client above to fetch service'}
-                </Text>
+              <Text style={s.fieldLabel}>SERVICE *</Text>
+              <View style={s.segmentRow}>
+                {PROJECT_SERVICES.map((svc) => {
+                  const active = service === svc;
+                  return (
+                    <TouchableOpacity
+                      key={svc}
+                      style={[s.segmentBtn, active && s.segmentBtnActive]}
+                      onPress={() => setService(svc)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[s.segmentText, active && s.segmentTextActive]}>{svc}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
 

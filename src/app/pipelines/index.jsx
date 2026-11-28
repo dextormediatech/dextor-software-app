@@ -20,11 +20,13 @@ import {
 import { C, formatDisplayDate } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached } from '@/utils/cache';
 import { toast } from '@/components/ui/ToastProvider';
 import { cancelPipelineReminder } from '@/utils/pipelineNotifications';
 import DataView from '@/components/DataView';
+import { DrawerAvatarButton } from '@/components/ui/AppDrawer';
 
-const FILTERS = ['All', 'Present', 'Past'];
+const FILTERS = ['All', 'Active', 'Inactive'];
 
 const isPastDate = (dateVal) => {
   if (!dateVal) return false;
@@ -42,17 +44,25 @@ export default function PipelinesScreen() {
   const [filter, setFilter] = useState('All');
 
   const fetchPipelines = useCallback(async (isRefresh = false) => {
+    const cached = await getCached('pipelines');
+    if (Array.isArray(cached) && !isRefresh) {
+      setPipelines(cached);
+      setLoading(false);
+    }
     try {
-      if (!isRefresh) setLoading(true);
+      if (!isRefresh && !cached) setLoading(true);
       const res = await authFetch(ENDPOINTS.GET_PIPELINES);
       if (res.status === 404) {
         setPipelines([]);
+        setCached('pipelines', []);
         return;
       }
       const data = await res.json();
-      setPipelines(data.success && Array.isArray(data.data) ? data.data : []);
+      const list = data.success && Array.isArray(data.data) ? data.data : [];
+      setPipelines(list);
+      setCached('pipelines', list);
     } catch {
-      toast.error('Connection Issue', 'Unable to fetch pipelines.');
+      if (!cached) toast.error('Connection Issue', 'Unable to fetch pipelines.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -66,11 +76,31 @@ export default function PipelinesScreen() {
   );
 
   const filtered = useMemo(() => {
-    return pipelines.filter((p) => {
+    const getTime = (p) => {
+      const t = new Date(p.date).getTime();
+      return Number.isNaN(t) ? 0 : t;
+    };
+
+    const list = pipelines.filter((p) => {
       const past = isPastDate(p.date);
-      if (filter === 'Present') return !past;
-      if (filter === 'Past') return past;
+      if (filter === 'Active') return !past;
+      if (filter === 'Inactive') return past;
       return true;
+    });
+
+    return [...list].sort((a, b) => {
+      const aPast = isPastDate(a.date);
+      const bPast = isPastDate(b.date);
+
+      // In "All", show upcoming/present pipelines before past pipelines
+      if (aPast !== bPast) return aPast ? 1 : -1;
+
+      const aTime = getTime(a);
+      const bTime = getTime(b);
+
+      // Present: nearest upcoming date first (ascending)
+      // Past: most recently passed date first (descending)
+      return aPast ? bTime - aTime : aTime - bTime;
     });
   }, [pipelines, filter]);
 
@@ -123,7 +153,7 @@ export default function PipelinesScreen() {
                   { color: past ? C.slateText : C.caramelText },
                 ]}
               >
-                {past ? 'Past' : 'Present'}
+                {past ? 'Inactive' : 'Active'}
               </Text>
             </View>
           </View>
@@ -179,7 +209,7 @@ export default function PipelinesScreen() {
                 { color: past ? C.slateText : C.caramelText, fontSize: 10 },
               ]}
             >
-              {past ? 'Past' : 'Present'}
+              {past ? 'Inactive' : 'Active'}
             </Text>
           </View>
           <View style={s.tileIcons}>
@@ -264,7 +294,7 @@ export default function PipelinesScreen() {
                 { color: past ? C.slateText : C.caramelText, fontSize: 10.5 },
               ]}
             >
-              {past ? 'Past' : 'Present'}
+              {past ? 'Inactive' : 'Active'}
             </Text>
           </View>
         );
@@ -308,29 +338,33 @@ export default function PipelinesScreen() {
           <Text style={s.headerTitle}>Pipelines</Text>
           <Text style={s.headerSub}>Stacked meetings &amp; scheduled reminders</Text>
         </View>
+        <DrawerAvatarButton />
+      </View>
+
+      <View style={s.sectionBar}>
+        <View style={s.filterRow}>
+          {FILTERS.map((f) => {
+            const active = filter === f;
+            return (
+              <TouchableOpacity
+                key={f}
+                style={[s.filterChip, active && s.filterChipActive]}
+                onPress={() => setFilter(f)}
+              >
+                <Text style={[s.filterText, active && s.filterTextActive]}>{f}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         <TouchableOpacity
           style={s.addBtn}
           onPress={() => router.push('/pipelines/pipeline-form')}
           activeOpacity={0.85}
         >
-          <Plus size={14} color="#FFFFFF" strokeWidth={2.4} />
+          <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
           <Text style={s.addBtnText}>New</Text>
         </TouchableOpacity>
-      </View>
-
-      <View style={s.filterRow}>
-        {FILTERS.map((f) => {
-          const active = filter === f;
-          return (
-            <TouchableOpacity
-              key={f}
-              style={[s.filterChip, active && s.filterChipActive]}
-              onPress={() => setFilter(f)}
-            >
-              <Text style={[s.filterText, active && s.filterTextActive]}>{f}</Text>
-            </TouchableOpacity>
-          );
-        })}
       </View>
 
       <DataView
@@ -354,8 +388,8 @@ export default function PipelinesScreen() {
             <CalendarClock size={32} color={C.caramelText} />
             <Text style={s.emptyTitle}>No pipelines found</Text>
             <Text style={s.emptySub}>
-              {filter === 'Past'
-                ? 'No past pipelines recorded.'
+              {filter === 'Inactive'
+                ? 'No inactive pipelines recorded.'
                 : 'Add a meeting or occasion to get a reminder on that day.'}
             </Text>
           </View>
@@ -385,16 +419,24 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: C.caramelDark,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
   },
   addBtnText: { fontFamily: 'Outfit-Bold', fontSize: 13, color: '#FFFFFF' },
+  sectionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    gap: 10,
+  },
   filterRow: {
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    flex: 1,
+    flexWrap: 'wrap',
   },
   filterChip: {
     paddingHorizontal: 14,

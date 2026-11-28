@@ -40,6 +40,7 @@ import {
 import { C, formatAmount } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached, invalidateCache } from '@/utils/cache';
 import FormField from '@/components/ui/FormField';
 import SearchablePickerModal from '@/components/ui/SearchablePickerModal';
 import { toast } from '@/components/ui/ToastProvider';
@@ -153,15 +154,34 @@ export default function QuotationFormModal({
       setCoordName('');
     }
 
-    // Load clients, leads & services
+    // Load clients, leads & services instantly from cache, then refresh in background
+    Promise.all([
+      getCached('clients'),
+      getCached('leads'),
+      getCached('services'),
+    ]).then(([cCached, lCached, sCached]) => {
+      if (Array.isArray(cCached)) setClients(cCached);
+      if (Array.isArray(lCached)) setLeads(lCached);
+      if (Array.isArray(sCached)) setServices(sCached);
+    });
+
     Promise.all([
       authFetch(ENDPOINTS.GET_CLIENTS).then((r) => r.json()).catch(() => null),
       authFetch(ENDPOINTS.GET_LEADS).then((r) => r.json()).catch(() => null),
       authFetch(ENDPOINTS.GET_SERVICES).then((r) => r.json()).catch(() => null),
     ]).then(([cRes, lRes, sRes]) => {
-      if (cRes?.success && Array.isArray(cRes.data)) setClients(cRes.data);
-      if (lRes?.success && Array.isArray(lRes.data)) setLeads(lRes.data);
-      if (sRes?.success && Array.isArray(sRes.data)) setServices(sRes.data);
+      if (cRes?.success && Array.isArray(cRes.data)) {
+        setClients(cRes.data);
+        setCached('clients', cRes.data);
+      }
+      if (lRes?.success && Array.isArray(lRes.data)) {
+        setLeads(lRes.data);
+        setCached('leads', lRes.data);
+      }
+      if (sRes?.success && Array.isArray(sRes.data)) {
+        setServices(sRes.data);
+        setCached('services', sRes.data);
+      }
     });
   }, [visible, editingQuotation]);
 
@@ -349,7 +369,7 @@ export default function QuotationFormModal({
         base64: true,
       });
 
-      // 2. Save or update quotation + upload PDF to Cloudinary via backend
+      // 2. Save or update quotation immediately in DB (fast, non-blocking)
       const url = isEdit
         ? ENDPOINTS.UPDATE_QUOTATION(editingQuotation._id)
         : ENDPOINTS.CREATE_QUOTATION;
@@ -357,10 +377,7 @@ export default function QuotationFormModal({
       const res = await authFetch(url, {
         method: isEdit ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...quotationPayload,
-          pdfBase64: base64 ? `data:application/pdf;base64,${base64}` : undefined,
-        }),
+        body: JSON.stringify(quotationPayload),
       });
 
       const data = await res.json();
@@ -369,14 +386,30 @@ export default function QuotationFormModal({
         return;
       }
 
+      const savedId = data.data?._id || editingQuotation?._id;
+      invalidateCache('quotations');
+
       onClose();
       onSaved();
       toast.success(
         isEdit ? 'Quotation Updated' : 'Quotation Ready',
         isEdit
-          ? `${qNum} updated & PDF synced to Cloudinary.`
-          : 'PDF saved to Cloudinary and ready to share.'
+          ? `${qNum} updated! Syncing PDF in background.`
+          : 'Quotation saved & ready to share.'
       );
+
+      // 3. Upload PDF to Cloudinary in background without blocking the user
+      if (savedId && base64) {
+        authFetch(ENDPOINTS.UPLOAD_QUOTATION_PDF(savedId), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pdfBase64: `data:application/pdf;base64,${base64}`,
+          }),
+        })
+          .then(() => invalidateCache('quotations'))
+          .catch(() => {});
+      }
 
       const safeClient = (orgName || clientName || 'client')
         .trim()

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { ArrowLeft, BellRing } from 'lucide-react-native';
 import { C, getTodayIso } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached, invalidateCache } from '@/utils/cache';
 import FormField from '@/components/ui/FormField';
 import DatePickerField from '@/components/ui/DatePickerField';
 import SearchablePickerModal from '@/components/ui/SearchablePickerModal';
@@ -34,6 +35,8 @@ export default function PipelineFormPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [clients, setClients] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [selectedPickerId, setSelectedPickerId] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
   const [clientOrganization, setClientOrganization] = useState('');
 
@@ -43,18 +46,36 @@ export default function PipelineFormPage() {
 
   useEffect(() => {
     let active = true;
+    Promise.all([getCached('clients'), getCached('leads')]).then(([cCached, lCached]) => {
+      if (active && Array.isArray(cCached)) setClients(cCached);
+      if (active && Array.isArray(lCached)) setLeads(lCached);
+    });
+
     (async () => {
       try {
-        const requests = [authFetch(ENDPOINTS.GET_CLIENTS)];
-        if (id) requests.push(authFetch(ENDPOINTS.GET_PIPELINES));
+        const requests = [
+          authFetch(ENDPOINTS.GET_CLIENTS).catch(() => null),
+          authFetch(ENDPOINTS.GET_LEADS).catch(() => null),
+        ];
+        if (id) requests.push(authFetch(ENDPOINTS.GET_PIPELINES).catch(() => null));
 
-        const [cRes, pRes] = await Promise.all(requests);
-        const cData = await cRes.json();
-        if (active && cData.success && Array.isArray(cData.data)) {
-          setClients(cData.data);
+        const [cRes, lRes, pRes] = await Promise.all(requests);
+        if (cRes && cRes.ok) {
+          const cData = await cRes.json();
+          if (active && cData.success && Array.isArray(cData.data)) {
+            setClients(cData.data);
+            setCached('clients', cData.data);
+          }
+        }
+        if (lRes && lRes.ok) {
+          const lData = await lRes.json();
+          if (active && lData.success && Array.isArray(lData.data)) {
+            setLeads(lData.data);
+            setCached('leads', lData.data);
+          }
         }
 
-        if (id && pRes) {
+        if (id && pRes && pRes.ok) {
           const pData = await pRes.json();
           if (active && pData.success && Array.isArray(pData.data)) {
             const found = pData.data.find((p) => p._id === String(id));
@@ -66,6 +87,7 @@ export default function PipelineFormPage() {
               );
               setOccasion(found.occasion || '');
               setSelectedClientId(found.clientId || '');
+              if (found.clientId) setSelectedPickerId(`client_${found.clientId}`);
               setClientOrganization(found.clientOrganization || '');
               setExistingNotificationId(found.notificationId || '');
             }
@@ -83,12 +105,31 @@ export default function PipelineFormPage() {
     };
   }, [id]);
 
-  const handleSelectClient = (client) => {
-    const org = client.organizationName || client.clientName || '';
-    setSelectedClientId(client._id || '');
-    setClientOrganization(org);
-    if (!occasion.trim() && org) {
-      setOccasion(`Meeting with ${org} at `);
+  const organizationOptions = useMemo(() => {
+    const clientItems = clients.map((c) => ({
+      ...c,
+      _pickerId: `client_${c._id}`,
+      _type: 'Client',
+      _orgName: c.organizationName || c.clientName || '',
+      _ownerName: c.clientName || c.organizationName || '',
+    }));
+    const leadItems = leads.map((l) => ({
+      ...l,
+      _pickerId: `lead_${l._id}`,
+      _type: 'Lead',
+      _orgName: l.organizationName || l.ownerName || '',
+      _ownerName: l.ownerName || l.organizationName || '',
+    }));
+    return [...clientItems, ...leadItems];
+  }, [clients, leads]);
+
+  const handleSelectOrganization = (item) => {
+    setSelectedPickerId(item._pickerId || '');
+    setSelectedClientId(item._type === 'Client' ? item._id || '' : '');
+    setClientOrganization(item._orgName || '');
+    const owner = item._ownerName || item._orgName || '';
+    if ((!occasion.trim() || occasion.startsWith('Meeting with ')) && owner) {
+      setOccasion(`Meeting with ${owner} at `);
     }
   };
 
@@ -137,6 +178,7 @@ export default function PipelineFormPage() {
         throw new Error(data.message || 'Failed to save pipeline');
       }
 
+      invalidateCache('pipelines');
       toast.success(
         isEdit ? 'Pipeline Updated' : 'Pipeline Scheduled',
         notificationId
@@ -183,18 +225,19 @@ export default function PipelineFormPage() {
           />
 
           <SearchablePickerModal
-            label="Client Organization (Optional)"
-            placeholder="Pick a client to auto-fill occasion..."
-            searchPlaceholder="Search client or organization..."
-            items={clients}
-            selectedId={selectedClientId}
-            onSelect={handleSelectClient}
-            getId={(c) => c._id}
-            getLabel={(c) => c.organizationName || c.clientName}
-            getSubLabel={(c) => c.clientName || ''}
-            filterFn={(c, q) =>
-              (c.organizationName || '').toLowerCase().includes(q) ||
-              (c.clientName || '').toLowerCase().includes(q)
+            label="Client / Lead Organization (Optional)"
+            placeholder="Pick a client or lead to auto-fill occasion..."
+            searchPlaceholder="Search client, lead, or owner..."
+            items={organizationOptions}
+            selectedId={selectedPickerId}
+            onSelect={handleSelectOrganization}
+            getId={(item) => item._pickerId}
+            getLabel={(item) => `${item._orgName} (${item._type})`}
+            getSubLabel={(item) => item._ownerName || ''}
+            filterFn={(item, q) =>
+              (item._orgName || '').toLowerCase().includes(q) ||
+              (item._ownerName || '').toLowerCase().includes(q) ||
+              (item._type || '').toLowerCase().includes(q)
             }
           />
 
@@ -207,14 +250,6 @@ export default function PipelineFormPage() {
             numberOfLines={3}
             required
           />
-
-          <View style={s.infoBox}>
-            <BellRing size={16} color={C.caramelText} />
-            <Text style={s.infoText}>
-              You will receive a push notification on the scheduled date at 12:12 AM
-              reminding you: &ldquo;Today {occasion.trim() || 'your scheduled occasion'}&rdquo;.
-            </Text>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 

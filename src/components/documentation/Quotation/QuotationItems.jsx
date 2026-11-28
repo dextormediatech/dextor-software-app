@@ -9,8 +9,35 @@ import {
   Download,
   Pencil,
   Trash2,
+  Check,
+  X,
 } from 'lucide-react-native';
 import { C, formatAmount, formatDisplayDate } from '@/constants/appTheme';
+
+const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+
+export function getEffectiveQuotationStatus(item) {
+  if (!item) return 'Sent';
+  if (item.status === 'Approved') return 'Approved';
+  const createdMs = item.createdAt ? new Date(item.createdAt).getTime() : Date.now();
+  if (item.status === 'EXPIRED' || (!Number.isNaN(createdMs) && Date.now() - createdMs > TEN_DAYS_MS)) {
+    return 'EXPIRED';
+  }
+  return item.status || 'Sent';
+}
+
+function getStatusColors(status) {
+  if (status === 'Approved') {
+    return { bg: '#DCFCE7', border: '#86EFAC', text: '#15803D' };
+  }
+  if (status === 'Rejected') {
+    return { bg: '#FEE2E2', border: '#FCA5A5', text: '#B91C1C' };
+  }
+  if (status === 'EXPIRED') {
+    return { bg: '#FEE2E2', border: '#EF4444', text: '#991B1B' };
+  }
+  return { bg: C.caramelBg, border: C.caramelBorder, text: C.caramelText };
+}
 
 function getOneTimeTotal(quotation) {
   const items = Array.isArray(quotation?.items) ? quotation.items : [];
@@ -23,10 +50,12 @@ function getOneTimeTotal(quotation) {
     }, 0);
 }
 
-export function QuotationCard({ item, index, onPress, onSharePdf, onEdit, onDelete }) {
+export function QuotationCard({ item, index, onPress, onSharePdf, onEdit, onDelete, onToggleStatus }) {
   const client = item.clientDetails || {};
   const itemCount = Array.isArray(item.items) ? item.items.length : 0;
   const oneTimeTotal = getOneTimeTotal(item);
+  const status = getEffectiveQuotationStatus(item);
+  const statusColors = getStatusColors(status);
 
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(index * 45, 250)).duration(380)}>
@@ -39,8 +68,13 @@ export function QuotationCard({ item, index, onPress, onSharePdf, onEdit, onDele
           <View style={s.cardInfo}>
             <View style={s.numRow}>
               <Text style={s.qNum}>{item.quotationNumber}</Text>
-              <View style={s.statusPill}>
-                <Text style={s.statusText}>{item.status || 'Sent'}</Text>
+              <View
+                style={[
+                  s.statusPill,
+                  { backgroundColor: statusColors.bg, borderColor: statusColors.border },
+                ]}
+              >
+                <Text style={[s.statusText, { color: statusColors.text }]}>{status}</Text>
               </View>
             </View>
             <Text style={s.qTitle} numberOfLines={1}>
@@ -63,6 +97,48 @@ export function QuotationCard({ item, index, onPress, onSharePdf, onEdit, onDele
             </Text>
           </View>
         </View>
+
+        {onToggleStatus ? (
+          <View style={s.toggleRow}>
+            <TouchableOpacity
+              style={[
+                s.toggleBtn,
+                status === 'Approved' && s.toggleBtnApproved,
+              ]}
+              onPress={() => onToggleStatus(item, status === 'Approved' ? 'Sent' : 'Approved')}
+              activeOpacity={0.8}
+            >
+              <Check size={12} color={status === 'Approved' ? '#FFFFFF' : '#15803D'} strokeWidth={2.5} />
+              <Text
+                style={[
+                  s.toggleBtnText,
+                  { color: status === 'Approved' ? '#FFFFFF' : '#15803D' },
+                ]}
+              >
+                {status === 'Approved' ? 'Approved' : 'Approve'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                s.toggleBtn,
+                status === 'Rejected' && s.toggleBtnRejected,
+              ]}
+              onPress={() => onToggleStatus(item, status === 'Rejected' ? 'Sent' : 'Rejected')}
+              activeOpacity={0.8}
+            >
+              <X size={12} color={status === 'Rejected' ? '#FFFFFF' : '#B91C1C'} strokeWidth={2.5} />
+              <Text
+                style={[
+                  s.toggleBtnText,
+                  { color: status === 'Rejected' ? '#FFFFFF' : '#B91C1C' },
+                ]}
+              >
+                {status === 'Rejected' ? 'Rejected' : 'Reject'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         <View style={s.cardFooter}>
           <View>
@@ -109,6 +185,8 @@ export function QuotationCard({ item, index, onPress, onSharePdf, onEdit, onDele
 export function QuotationTile({ item, index, onPress, onSharePdf, onEdit, onDelete }) {
   const client = item.clientDetails || {};
   const oneTimeTotal = getOneTimeTotal(item);
+  const status = getEffectiveQuotationStatus(item);
+  const statusColors = getStatusColors(status);
 
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(index * 40, 220)).duration(350)}>
@@ -117,8 +195,13 @@ export function QuotationTile({ item, index, onPress, onSharePdf, onEdit, onDele
           <View style={s.tileIconBox}>
             <FileSpreadsheet size={16} color={C.caramelText} />
           </View>
-          <View style={s.statusPill}>
-            <Text style={s.statusText}>{item.status || 'Sent'}</Text>
+          <View
+            style={[
+              s.statusPill,
+              { backgroundColor: statusColors.bg, borderColor: statusColors.border },
+            ]}
+          >
+            <Text style={[s.statusText, { color: statusColors.text }]}>{status}</Text>
           </View>
         </View>
 
@@ -198,6 +281,26 @@ export function getQuotationTableColumns({ onSharePdf, onEdit, onDelete }) {
           {formatAmount(getOneTimeTotal(item)) || '₹ 0'}
         </Text>
       ),
+    },
+    {
+      key: 'status',
+      title: 'Status',
+      width: 96,
+      align: 'center',
+      render: (item) => {
+        const status = getEffectiveQuotationStatus(item);
+        const colors = getStatusColors(status);
+        return (
+          <View
+            style={[
+              s.statusPill,
+              { backgroundColor: colors.bg, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[s.statusText, { color: colors.text }]}>{status}</Text>
+          </View>
+        );
+      },
     },
     {
       key: 'actions',
@@ -312,6 +415,35 @@ const s = StyleSheet.create({
     borderColor: C.dangerBorder,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  toggleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: C.inputBg,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  toggleBtnApproved: {
+    backgroundColor: '#15803D',
+    borderColor: '#15803D',
+  },
+  toggleBtnRejected: {
+    backgroundColor: '#B91C1C',
+    borderColor: '#B91C1C',
+  },
+  toggleBtnText: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 12,
   },
   tileCard: {
     backgroundColor: C.card,

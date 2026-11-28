@@ -6,7 +6,7 @@ import {
   User,
   Phone,
   Mail,
-  Briefcase,
+  FolderKanban,
   Repeat,
   Calendar,
   Pencil,
@@ -16,6 +16,11 @@ import {
 } from 'lucide-react-native';
 import { C, formatAmount, formatDisplayDate } from '@/constants/appTheme';
 import ClientAvatar from './ClientAvatar';
+
+const formatProjectCount = (count) => {
+  const n = Number(count) || 0;
+  return `${n} ${n === 1 ? 'Project' : 'Projects'}`;
+};
 
 export function ClientCard({ item, index, onPress, onEdit, onDelete }) {
   const active = item.isActive !== false;
@@ -71,9 +76,9 @@ export function ClientCard({ item, index, onPress, onEdit, onDelete }) {
 
         <View style={s.detailBox}>
           <View style={s.serviceTag}>
-            <Briefcase size={12} color={C.coralText} style={{ marginRight: 6 }} />
+            <FolderKanban size={12} color={C.coralText} style={{ marginRight: 6 }} />
             <Text style={s.serviceText} numberOfLines={1}>
-              {item.clientService}
+              {formatProjectCount(item.projectsCount)}
             </Text>
           </View>
 
@@ -196,7 +201,7 @@ export function ClientTile({ item, index, onPress, onEdit, onDelete }) {
 
         <View style={s.tileServicePill}>
           <Text style={s.tileServiceText} numberOfLines={1}>
-            {item.clientService}
+            {formatProjectCount(item.projectsCount)}
           </Text>
         </View>
 
@@ -269,12 +274,12 @@ export function getClientTableColumns({ onEdit, onDelete }) {
       ),
     },
     {
-      key: 'service',
-      title: 'Service',
-      width: 145,
+      key: 'projects',
+      title: 'Projects',
+      width: 115,
       render: (item) => (
         <Text style={s.tableService} numberOfLines={1}>
-          {item.clientService}
+          {formatProjectCount(item.projectsCount)}
         </Text>
       ),
     },

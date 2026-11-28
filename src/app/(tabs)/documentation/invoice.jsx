@@ -16,9 +16,9 @@ import {
   InvoiceCard,
   InvoiceTile,
   getInvoiceTableColumns,
-} from '@/components/documentation/InvoiceItems';
-import InvoiceDetailModal from '@/components/documentation/InvoiceDetailModal';
-import { buildInvoiceHtml } from '@/components/documentation/invoicePdfTemplate';
+} from '@/components/documentation/Invoice/InvoiceItems';
+import InvoiceDetailModal from '@/components/documentation/Invoice/InvoiceDetailModal';
+import { buildInvoiceHtml } from '@/components/documentation/Invoice/invoicePdfTemplate';
 
 export default function InvoicesScreen() {
   const insets = useSafeAreaInsets();
@@ -145,7 +145,7 @@ export default function InvoicesScreen() {
       <PageHeader
         navTitle="Docs"
         heading="Invoices"
-        subtitle="Create quotation-linked or manual invoices & export PDFs"
+        subtitle="Create invoices for clients"
         actionLabel="New Invoice"
         actionIcon={
           <Plus size={14} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 5 }} />

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react-native';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached } from '@/utils/cache';
 import PageHeader from '@/components/ui/PageHeader';
 
 // Power BI Classic Analytical Palette
@@ -73,12 +74,18 @@ export default function RevenueReportScreen() {
   const [selectedBar, setSelectedBar] = useState(null);
 
   const loadData = useCallback(async () => {
+    const cached = await getCached('report_revenue');
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    }
     try {
       const res = await authFetch(ENDPOINTS.GET_REVENUE_REPORT);
       if (!res.ok) return;
       const json = await res.json();
       if (json.success && json.data) {
         setData(json.data);
+        setCached('report_revenue', json.data);
       }
     } catch (err) {
       console.error('Error fetching revenue report:', err);
@@ -99,11 +106,12 @@ export default function RevenueReportScreen() {
     totalReceipts: 0,
     currentMonthRevenue: 0,
     prevMonthRevenue: 0,
-    growthPercentage: 0,
+    salesGrowthPercentage: 0,
     currentYear: new Date().getFullYear(),
   };
 
-  const isGrowthPositive = summary.growthPercentage >= 0;
+  const salesGrowth = summary.salesGrowthPercentage ?? summary.growthPercentage ?? 0;
+  const isGrowthPositive = salesGrowth >= 0;
 
   const periodList = useMemo(() => {
     if (periodTab === 'monthly') return data?.monthlyRevenue || [];
@@ -163,6 +171,25 @@ export default function RevenueReportScreen() {
     () => Math.max(...clientsList.map((c) => c.revenue || 0), 1),
     [clientsList]
   );
+
+  const billsSummary = data?.billsSummary || {
+    billsCount: 0,
+    totalBillAmount: 0,
+    totalInhousePrice: 0,
+    totalSellingPrice: 0,
+    totalBillsMargin: 0,
+  };
+  const billsMarginList = data?.billsMarginList || [];
+  const isBillsMarginPositive = billsSummary.totalBillsMargin >= 0;
+
+  const projectsSummary = data?.projectsSummary || {
+    projectsCount: 0,
+    totalProjectValue: 0,
+    totalProjectsRevenue: 0,
+    paidProjectsCount: 0,
+    partialProjectsCount: 0,
+  };
+  const projectsRevenueList = data?.projectsRevenueList || [];
 
   const chartWidth = Math.min(width - 96, 560);
 
@@ -257,7 +284,7 @@ export default function RevenueReportScreen() {
                     { borderTopColor: isGrowthPositive ? PBI.greenText : PBI.redText },
                   ]}
                 >
-                  <Text style={s.kpiTitle}>MOM GROWTH</Text>
+                  <Text style={s.kpiTitle}>SALES GROWTH</Text>
                   <View style={s.kpiDeltaRow}>
                     {isGrowthPositive ? (
                       <TrendingUp size={16} color={PBI.greenText} />
@@ -270,7 +297,7 @@ export default function RevenueReportScreen() {
                         { color: isGrowthPositive ? PBI.greenText : PBI.redText },
                       ]}
                     >
-                      {isGrowthPositive ? `+${summary.growthPercentage}%` : `${summary.growthPercentage}%`}
+                      {isGrowthPositive ? `+${salesGrowth}%` : `${salesGrowth}%`}
                     </Text>
                   </View>
                   <View
@@ -469,6 +496,162 @@ export default function RevenueReportScreen() {
                   </View>
                 )}
               </View>
+
+              {/* Visual 4: Power BI Matrix Table - Margin Earned from Vendor Bills */}
+              <View style={s.visualTile}>
+                <View style={s.visualHeader}>
+                  <View style={s.visualTitleWrap}>
+                    <Table2 size={14} color={PBI.greenText} />
+                    <Text style={s.visualTitle}>Vendor Bills Margin Breakdown</Text>
+                  </View>
+                  <Text style={s.visualHint}>{billsMarginList.length} Bills</Text>
+                </View>
+
+                {billsMarginList.length === 0 ? (
+                  <Text style={s.emptyText}>No vendor bills recorded yet.</Text>
+                ) : (
+                  <View style={s.matrixTable}>
+                    <View style={s.matrixHeaderRow}>
+                      <Text style={[s.matrixTh, { flex: 1.7 }]}>Bill / Vendor</Text>
+                      <Text style={[s.matrixTh, { flex: 0.9, textAlign: 'right' }]}>Inh</Text>
+                      <Text style={[s.matrixTh, { flex: 0.9, textAlign: 'right' }]}>Sell</Text>
+                      <Text style={[s.matrixTh, { flex: 1.0, textAlign: 'right' }]}>Margin</Text>
+                    </View>
+
+                    {billsMarginList.map((b, idx) => {
+                      const pos = b.margin >= 0;
+                      return (
+                        <View
+                          key={b._id || idx}
+                          style={[s.matrixRow, idx % 2 === 1 && { backgroundColor: PBI.rowAlt }]}
+                        >
+                          <View style={{ flex: 1.7, paddingRight: 6 }}>
+                            <Text style={s.matrixOrg} numberOfLines={1}>
+                              {b.billNumber} • {b.billSubject}
+                            </Text>
+                            <Text style={s.matrixSub} numberOfLines={1}>
+                              {b.vendorName}
+                              {b.projectTitle ? ` (${b.projectTitle})` : ''}
+                            </Text>
+                          </View>
+
+                          <Text style={[s.matrixCount, { flex: 0.9, textAlign: 'right' }]}>
+                            {formatCompact(b.inhousePrice)}
+                          </Text>
+
+                          <Text style={[s.matrixCount, { flex: 0.9, textAlign: 'right' }]}>
+                            {formatCompact(b.sellingPrice)}
+                          </Text>
+
+                          <View style={{ flex: 1.0, alignItems: 'flex-end' }}>
+                            <Text
+                              style={[
+                                s.matrixAmt,
+                                { color: pos ? PBI.greenText : PBI.redText },
+                              ]}
+                            >
+                              {pos ? '+' : ''}₹{b.margin.toLocaleString('en-IN')}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+
+              {/* Visual 5: Power BI Matrix Table - Revenue Earned via Projects */}
+              <View style={s.visualTile}>
+                <View style={s.visualHeader}>
+                  <View style={s.visualTitleWrap}>
+                    <Table2 size={14} color={PBI.cobalt} />
+                    <Text style={s.visualTitle}>Project Revenue Breakdown</Text>
+                  </View>
+                  <Text style={s.visualHint}>{projectsRevenueList.length} Projects</Text>
+                </View>
+
+                {projectsRevenueList.length === 0 ? (
+                  <Text style={s.emptyText}>No projects recorded yet.</Text>
+                ) : (
+                  <View style={s.matrixTable}>
+                    <View style={s.matrixHeaderRow}>
+                      <Text style={[s.matrixTh, { flex: 1.7 }]}>Project / Client</Text>
+                      <Text style={[s.matrixTh, { width: 64, textAlign: 'center' }]}>Status</Text>
+                      <Text style={[s.matrixTh, { flex: 1.1, textAlign: 'right' }]}>Earned</Text>
+                    </View>
+
+                    {projectsRevenueList.map((proj, idx) => (
+                      <View
+                        key={proj._id || idx}
+                        style={[s.matrixRow, idx % 2 === 1 && { backgroundColor: PBI.rowAlt }]}
+                      >
+                        <View style={{ flex: 1.7, paddingRight: 8 }}>
+                          <Text style={s.matrixOrg} numberOfLines={1}>
+                            {proj.projectTitle}
+                          </Text>
+                          <Text style={s.matrixSub} numberOfLines={1}>
+                            {proj.organizationName}
+                            {proj.service ? ` • ${proj.service}` : ''}
+                          </Text>
+                        </View>
+
+                        <View style={{ width: 64, alignItems: 'center' }}>
+                          <View
+                            style={[
+                              s.kpiTag,
+                              {
+                                marginTop: 0,
+                                backgroundColor:
+                                  proj.paymentStatus === 'Paid'
+                                    ? PBI.greenBg
+                                    : proj.paymentStatus === 'Partial'
+                                      ? '#FFF4CE'
+                                      : PBI.redBg,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                s.kpiTagText,
+                                {
+                                  color:
+                                    proj.paymentStatus === 'Paid'
+                                      ? PBI.greenText
+                                      : proj.paymentStatus === 'Partial'
+                                        ? '#8A5A00'
+                                        : PBI.redText,
+                                },
+                              ]}
+                            >
+                              {proj.paymentStatus}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={{ flex: 1.1, alignItems: 'flex-end' }}>
+                          <Text style={s.matrixAmt}>
+                            ₹{proj.paymentAmount.toLocaleString('en-IN')}
+                          </Text>
+                          <View style={s.dataBarTrack}>
+                            <View
+                              style={[
+                                s.dataBarFill,
+                                {
+                                  width: `${Math.max(proj.percentage, proj.paymentAmount > 0 ? 4 : 0)}%`,
+                                  backgroundColor: PBI.cobalt,
+                                },
+                              ]}
+                            />
+                          </View>
+                          <Text style={s.matrixPct}>
+                            / {formatCompact(proj.amount)} ({proj.percentage}%)
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
             </>
           )}
         </View>
@@ -598,6 +781,15 @@ const s = StyleSheet.create({
   kpiTagText: {
     fontSize: 10,
     fontWeight: '700',
+  },
+  kpiCardFull: {
+    flexBasis: '100%',
+  },
+  kpiFullRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
   },
 
   // Visual Tile

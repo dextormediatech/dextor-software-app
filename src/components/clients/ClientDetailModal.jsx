@@ -12,18 +12,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   X,
   Building2,
-  Briefcase,
+  FolderKanban,
   User,
   Phone,
   Mail,
-  IndianRupee,
   Repeat,
   Calendar,
   Clock,
   Pencil,
   Trash2,
 } from 'lucide-react-native';
-import { C, formatAmount, formatDisplayDate } from '@/constants/appTheme';
+import { C, formatDisplayDate } from '@/constants/appTheme';
 import ClientAvatar from './ClientAvatar';
 
 export default function ClientDetailModal({ client, onClose, onEdit, onDelete }) {
@@ -95,10 +94,12 @@ export default function ClientDetailModal({ client, onClose, onEdit, onDelete })
 
             <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
               <View style={s.serviceBanner}>
-                <Briefcase size={15} color={C.coralText} style={{ marginRight: 8 }} />
+                <FolderKanban size={15} color={C.coralText} style={{ marginRight: 8 }} />
                 <View style={{ flex: 1 }}>
-                  <Text style={s.serviceLabel}>Primary Service</Text>
-                  <Text style={s.serviceValue}>{client.clientService}</Text>
+                  <Text style={s.serviceLabel}>Linked Projects</Text>
+                  <Text style={s.serviceValue}>
+                    {`${Number(client.projectsCount) || 0} ${(Number(client.projectsCount) || 0) === 1 ? 'Project' : 'Projects'}`}
+                  </Text>
                 </View>
               </View>
 
@@ -106,11 +107,6 @@ export default function ClientDetailModal({ client, onClose, onEdit, onDelete })
                 <DetailRow icon={<User size={15} color={C.caramelText} />} label="Contact Person" value={client.clientName} />
                 <DetailRow icon={<Phone size={15} color={C.caramelText} />} label="Phone Number" value={client.clientPhone} />
                 <DetailRow icon={<Mail size={15} color={C.caramelText} />} label="Email Address" value={client.clientEmail || 'Not provided'} />
-                <DetailRow
-                  icon={<IndianRupee size={15} color={C.caramelText} />}
-                  label="Project / Retainer Value"
-                  value={formatAmount(client.projectAmount) || 'Not specified'}
-                />
                 <DetailRow
                   icon={<Repeat size={15} color={C.caramelText} />}
                   label="Billing Model"

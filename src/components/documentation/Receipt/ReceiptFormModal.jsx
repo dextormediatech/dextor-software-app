@@ -28,7 +28,14 @@ import { buildReceiptHtml } from './receiptPdfTemplate';
 const PAYMENT_MODES = ['Cash', 'UPI/Net Banking', 'Cheque', 'Part-Pay'];
 const SECONDARY_MODES = ['UPI/Net Banking', 'Cheque'];
 
-export default function ReceiptFormModal({ visible = true, onClose, onSaved, asScreen = false }) {
+export default function ReceiptFormModal({
+  visible = true,
+  editingReceipt = null,
+  onClose,
+  onSaved,
+  asScreen = false,
+}) {
+  const isEdit = Boolean(editingReceipt);
   const [submitting, setSubmitting] = useState(false);
   const [mode, setMode] = useState('invoice'); // 'invoice' | 'manual'
 
@@ -68,13 +75,60 @@ export default function ReceiptFormModal({ visible = true, onClose, onSaved, asS
         ]);
         const invData = await invRes.json();
         const cliData = await cliRes.json();
-        if (invData.success && Array.isArray(invData.data)) setInvoices(invData.data);
+        const loadedInvoices = invData.success && Array.isArray(invData.data) ? invData.data : [];
+        if (loadedInvoices.length > 0) setInvoices(loadedInvoices);
         if (cliData.success && Array.isArray(cliData.data)) setClients(cliData.data);
+
+        if (editingReceipt?.invoiceId && loadedInvoices.length > 0) {
+          const matched = loadedInvoices.find((i) => i._id === String(editingReceipt.invoiceId));
+          if (matched) setSelectedInvoice(matched);
+        }
       } catch {
         // silent fallback
       }
     };
     loadRefs();
+
+    if (editingReceipt) {
+      const cd = editingReceipt.clientDetails || {};
+      const pp = editingReceipt.partPayDetails || {};
+      setMode(editingReceipt.invoiceId ? 'invoice' : 'manual');
+      setSelectedInvoice(
+        editingReceipt.invoiceId
+          ? {
+              _id: editingReceipt.invoiceId,
+              invoiceNumber: editingReceipt.invoiceNumber || '',
+              totalAmount: editingReceipt.invoiceTotal || 0,
+              paidAmount: editingReceipt.previousPaid || 0,
+              balanceAmount: editingReceipt.balanceAmount || 0,
+              clientDetails: cd,
+            }
+          : null
+      );
+      setSelectedClientId(editingReceipt.clientId || '');
+      setOrgName(cd.organizationName || '');
+      setClientName(cd.clientName || '');
+      setClientPhone(cd.clientPhone || '');
+      setClientEmail(cd.clientEmail || '');
+      setPaymentDate(
+        editingReceipt.paymentDate
+          ? new Date(editingReceipt.paymentDate).toISOString().split('T')[0]
+          : getTodayIso()
+      );
+      setPaymentAmount(
+        editingReceipt.paymentAmount !== undefined ? String(editingReceipt.paymentAmount) : ''
+      );
+      setPaymentMode(editingReceipt.paymentMode || 'Cash');
+      setTransactionId(editingReceipt.transactionId || '');
+      setChequeNo(editingReceipt.chequeNo || '');
+      setCashAmount(pp.cashAmount !== undefined ? String(pp.cashAmount) : '');
+      setSecondaryMode(pp.secondaryMode || 'UPI/Net Banking');
+      setSecondaryAmount(pp.secondaryAmount !== undefined ? String(pp.secondaryAmount) : '');
+      setPartTransactionId(pp.referenceNo || '');
+      setPartChequeNo(pp.referenceNo || '');
+      setNotes(editingReceipt.notes || '');
+      return;
+    }
 
     // Reset form
     setMode('invoice');
@@ -95,7 +149,7 @@ export default function ReceiptFormModal({ visible = true, onClose, onSaved, asS
     setPartTransactionId('');
     setPartChequeNo('');
     setNotes('');
-  }, [visible]);
+  }, [visible, editingReceipt]);
 
   const handleSelectInvoice = (inv) => {
     setSelectedInvoice(inv);
@@ -171,9 +225,12 @@ export default function ReceiptFormModal({ visible = true, onClose, onSaved, asS
     try {
       setSubmitting(true);
 
-      const numRes = await authFetch(ENDPOINTS.NEXT_RECEIPT_NUMBER);
-      const numData = await numRes.json();
-      const recNum = numData?.data?.receiptNumber || 'REC-01';
+      let recNum = editingReceipt?.receiptNumber;
+      if (!isEdit || !recNum) {
+        const numRes = await authFetch(ENDPOINTS.NEXT_RECEIPT_NUMBER);
+        const numData = await numRes.json();
+        recNum = numData?.data?.receiptNumber || 'REC-01';
+      }
 
       const cAmt = Number(String(cashAmount || '0').replace(/[^0-9.]/g, '')) || 0;
       const sAmt = Number(String(secondaryAmount || '0').replace(/[^0-9.]/g, '')) || 0;
@@ -220,8 +277,12 @@ export default function ReceiptFormModal({ visible = true, onClose, onSaved, asS
 
       const printed = await Print.printToFileAsync({ html, base64: true });
 
-      const res = await authFetch(ENDPOINTS.CREATE_RECEIPT, {
-        method: 'POST',
+      const url = isEdit
+        ? ENDPOINTS.UPDATE_RECEIPT(editingReceipt._id)
+        : ENDPOINTS.CREATE_RECEIPT;
+
+      const res = await authFetch(url, {
+        method: isEdit ? 'PUT' : 'POST',
         body: JSON.stringify({ ...payload, pdfBase64: printed.base64 }),
       });
       const data = await res.json();
@@ -230,7 +291,10 @@ export default function ReceiptFormModal({ visible = true, onClose, onSaved, asS
         throw new Error(data.message || 'Failed to save payment receipt');
       }
 
-      toast.success('Receipt Created', `${recNum} saved successfully.`);
+      toast.success(
+        isEdit ? 'Receipt Updated' : 'Receipt Created',
+        `${recNum} ${isEdit ? 'updated' : 'saved'} successfully.`
+      );
       onSaved?.(data.data);
       onClose();
 
@@ -261,7 +325,7 @@ export default function ReceiptFormModal({ visible = true, onClose, onSaved, asS
           </TouchableOpacity>
         ) : null}
         <Text style={[styles.headerTitle, asScreen && { flex: 1, marginLeft: 10 }]}>
-          New Payment Receipt
+          {isEdit ? `Edit ${editingReceipt.receiptNumber}` : 'New Payment Receipt'}
         </Text>
         {!asScreen ? (
           <TouchableOpacity onPress={onClose} hitSlop={10} style={styles.closeBtn}>

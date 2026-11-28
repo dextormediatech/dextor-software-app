@@ -16,9 +16,9 @@ import {
   ReceiptCard,
   ReceiptTile,
   getReceiptTableColumns,
-} from '@/components/documentation/ReceiptItems';
-import ReceiptDetailModal from '@/components/documentation/ReceiptDetailModal';
-import { buildReceiptHtml } from '@/components/documentation/receiptPdfTemplate';
+} from '@/components/documentation/Receipt/ReceiptItems';
+import ReceiptDetailModal from '@/components/documentation/Receipt/ReceiptDetailModal';
+import { buildReceiptHtml } from '@/components/documentation/Receipt/receiptPdfTemplate';
 
 export default function ReceiptsScreen() {
   const insets = useSafeAreaInsets();
@@ -30,6 +30,11 @@ export default function ReceiptsScreen() {
   const [detailReceipt, setDetailReceipt] = useState(null);
 
   const openNewModal = () => router.push('/documentation/receipt-form');
+  const openEditModal = (receipt) =>
+    router.push({
+      pathname: '/documentation/receipt-form',
+      params: { id: receipt._id },
+    });
 
   const fetchReceipts = useCallback(async (isRefresh = false) => {
     try {
@@ -123,6 +128,7 @@ export default function ReceiptsScreen() {
     () =>
       getReceiptTableColumns({
         onShare: handleSharePdf,
+        onEdit: openEditModal,
         onDelete: handleDelete,
       }),
     []
@@ -135,7 +141,7 @@ export default function ReceiptsScreen() {
       <PageHeader
         navTitle="Docs"
         heading="Payment Receipts"
-        subtitle="Record invoice-linked or manual payments & export receipts"
+        subtitle="Record client payments"
         actionLabel="New Receipt"
         actionIcon={
           <Plus size={14} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 5 }} />
@@ -166,6 +172,7 @@ export default function ReceiptsScreen() {
             item={item}
             onPress={() => setDetailReceipt(item)}
             onShare={() => handleSharePdf(item)}
+            onEdit={() => openEditModal(item)}
             onDelete={() => handleDelete(item)}
           />
         )}
@@ -174,6 +181,7 @@ export default function ReceiptsScreen() {
             item={item}
             onPress={() => setDetailReceipt(item)}
             onShare={() => handleSharePdf(item)}
+            onEdit={() => openEditModal(item)}
           />
         )}
         tableColumns={columns}

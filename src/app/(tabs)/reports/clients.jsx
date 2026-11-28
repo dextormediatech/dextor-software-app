@@ -24,6 +24,7 @@ import {
 } from 'lucide-react-native';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached } from '@/utils/cache';
 import PageHeader from '@/components/ui/PageHeader';
 
 // Power BI Classic Analytical Palette
@@ -74,12 +75,18 @@ export default function OutstandingReportScreen() {
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'overdue' | 'partial'
 
   const loadData = useCallback(async () => {
+    const cached = await getCached('report_outstanding');
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    }
     try {
       const res = await authFetch(ENDPOINTS.GET_OUTSTANDING_REPORT);
       if (!res.ok) return;
       const json = await res.json();
       if (json.success && json.data) {
         setData(json.data);
+        setCached('report_outstanding', json.data);
       }
     } catch (err) {
       console.error('Error fetching outstanding report:', err);

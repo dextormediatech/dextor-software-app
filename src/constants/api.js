@@ -4,8 +4,8 @@ const PROD_API_URL = 'https://dextor-software-backend.vercel.app/api';
 
 const getBaseUrl = () => {
   // return DEV_HOST;
-  return HOTSPOT_DEV_HOST
-  // return PROD_API_URL;
+  // return HOTSPOT_DEV_HOST
+  return PROD_API_URL;
 };
 
 export const API_BASE_URL = getBaseUrl();
@@ -35,7 +35,9 @@ export const ENDPOINTS = {
   NEXT_QUOTATION_NUMBER: (dept = '', svc = '') =>
     `${API_BASE_URL}/quotations/next-number?department=${encodeURIComponent(dept)}&serviceName=${encodeURIComponent(svc)}`,
   CREATE_QUOTATION: `${API_BASE_URL}/quotations`,
+  UPLOAD_QUOTATION_PDF: (id) => `${API_BASE_URL}/quotations/${id}/pdf`,
   UPDATE_QUOTATION: (id) => `${API_BASE_URL}/quotations/${id}`,
+  UPDATE_QUOTATION_STATUS: (id) => `${API_BASE_URL}/quotations/${id}/status`,
   DELETE_QUOTATION: (id) => `${API_BASE_URL}/quotations/${id}`,
   GET_INVOICES: `${API_BASE_URL}/invoices`,
   NEXT_INVOICE_NUMBER: `${API_BASE_URL}/invoices/next-number`,
@@ -45,6 +47,7 @@ export const ENDPOINTS = {
   GET_RECEIPTS: `${API_BASE_URL}/receipts`,
   NEXT_RECEIPT_NUMBER: `${API_BASE_URL}/receipts/next-number`,
   CREATE_RECEIPT: `${API_BASE_URL}/receipts`,
+  UPDATE_RECEIPT: (id) => `${API_BASE_URL}/receipts/${id}`,
   DELETE_RECEIPT: (id) => `${API_BASE_URL}/receipts/${id}`,
   // Pipeline Apis
   GET_PIPELINES: `${API_BASE_URL}/pipelines`,
@@ -59,9 +62,16 @@ export const ENDPOINTS = {
   // Report Apis
   GET_REVENUE_REPORT: `${API_BASE_URL}/reports/revenue`,
   GET_OUTSTANDING_REPORT: `${API_BASE_URL}/reports/outstanding`,
+  GET_CLIENT_REPORT: `${API_BASE_URL}/reports/clients`,
   // Project Apis
   GET_PROJECTS: `${API_BASE_URL}/projects`,
   CREATE_PROJECT: `${API_BASE_URL}/projects`,
   UPDATE_PROJECT: (id) => `${API_BASE_URL}/projects/${id}`,
   DELETE_PROJECT: (id) => `${API_BASE_URL}/projects/${id}`,
+  // Bill Apis
+  GET_BILLS: `${API_BASE_URL}/bills`,
+  NEXT_BILL_NUMBER: `${API_BASE_URL}/bills/next-number`,
+  CREATE_BILL: `${API_BASE_URL}/bills`,
+  UPDATE_BILL: (id) => `${API_BASE_URL}/bills/${id}`,
+  DELETE_BILL: (id) => `${API_BASE_URL}/bills/${id}`,
 };

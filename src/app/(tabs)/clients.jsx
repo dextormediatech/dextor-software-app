@@ -8,11 +8,13 @@ import {
   StatusBar,
   StyleSheet,
 } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Handshake } from 'lucide-react-native';
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
+import { getCached, setCached, invalidateCache } from '@/utils/cache';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { toast } from '@/components/ui/ToastProvider';
@@ -23,7 +25,6 @@ import {
   getClientTableColumns,
 } from '@/components/clients/ClientItems';
 import ClientDetailModal from '@/components/clients/ClientDetailModal';
-import ClientFormModal from '@/components/clients/ClientFormModal';
 
 const FILTER_TABS = ['All', 'Active', 'Recurring', 'One-Time', 'Paused'];
 
@@ -35,32 +36,40 @@ export default function ClientsScreen() {
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState('All');
 
-  const [formModalOpen, setFormModalOpen] = useState(false);
-  const [editingClient, setEditingClient] = useState(null);
   const [detailClient, setDetailClient] = useState(null);
 
   const fetchClients = useCallback(async (isRefresh = false) => {
+    const cached = await getCached('clients');
+    if (Array.isArray(cached) && !isRefresh) {
+      setClients(cached);
+      setLoading(false);
+    }
     try {
-      if (!isRefresh) setLoading(true);
+      if (!isRefresh && !cached) setLoading(true);
       const res = await authFetch(ENDPOINTS.GET_CLIENTS);
       const data = await res.json();
 
       if (res.status === 404) {
         setClients([]);
+        setCached('clients', []);
         return;
       }
-      setClients(data.success && Array.isArray(data.data) ? data.data : []);
+      const list = data.success && Array.isArray(data.data) ? data.data : [];
+      setClients(list);
+      setCached('clients', list);
     } catch {
-      toast.error('Connection Issue', 'Unable to fetch client directory right now.');
+      if (!cached) toast.error('Connection Issue', 'Unable to fetch client directory right now.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchClients();
-  }, [fetchClients]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchClients();
+    }, [fetchClients])
+  );
 
   const stats = useMemo(
     () => ({
@@ -93,13 +102,14 @@ export default function ClientsScreen() {
   }, [clients, filterTab, search]);
 
   const openOnboardModal = () => {
-    setEditingClient(null);
-    setFormModalOpen(true);
+    router.push('/clients/client-form');
   };
 
   const openEditModal = (client) => {
-    setEditingClient(client);
-    setFormModalOpen(true);
+    router.push({
+      pathname: '/clients/client-form',
+      params: { id: client._id },
+    });
   };
 
   const handleDeleteClient = (client) => {
@@ -256,13 +266,6 @@ export default function ClientsScreen() {
             }
           />
         }
-      />
-
-      <ClientFormModal
-        visible={formModalOpen}
-        editingClient={editingClient}
-        onClose={() => setFormModalOpen(false)}
-        onSaved={() => fetchClients(true)}
       />
 
       <ClientDetailModal

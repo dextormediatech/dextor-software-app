@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
-import InvoiceFormModal from '@/components/documentation/InvoiceFormModal';
+import InvoiceFormModal from '@/components/documentation/Invoice/InvoiceFormModal';
 
 export default function InvoiceFormPage() {
   const { id } = useLocalSearchParams();
