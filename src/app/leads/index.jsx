@@ -20,12 +20,13 @@ import {
   Mail,
   Briefcase,
   Users2,
+  UserCheck,
 } from 'lucide-react-native';
 
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
-import { getCached, setCached } from '@/utils/cache';
+import { getCached, setCached, invalidateCache } from '@/utils/cache';
 import { toast } from '@/components/ui/ToastProvider';
 import DataView from '@/components/DataView';
 import { DrawerAvatarButton } from '@/components/ui/AppDrawer';
@@ -37,6 +38,7 @@ export default function LeadsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState('All');
+  const [convertingId, setConvertingId] = useState(null);
 
   const fetchLeads = useCallback(async (isRefresh = false) => {
     const cached = await getCached('leads');
@@ -76,7 +78,7 @@ export default function LeadsScreen() {
   }, [leads, filter]);
 
   const handleDelete = (item) => {
-    Alert.alert('Delete Lead', `Delete lead for "${item.organizationName}"?`, [
+    Alert.alert('Delete Lead', `Delete lead for "${item.ownerName || item.organizationName}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -100,6 +102,46 @@ export default function LeadsScreen() {
     ]);
   };
 
+  const handleConvertToClient = (item) => {
+    const label = item.ownerName || item.organizationName || 'this lead';
+    Alert.alert(
+      'Convert to Client',
+      `Convert "${label}" into a client?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Convert',
+          onPress: async () => {
+            try {
+              setConvertingId(item._id);
+              const res = await authFetch(ENDPOINTS.CONVERT_LEAD(item._id), {
+                method: 'POST',
+              });
+              const data = await res.json();
+              if (!res.ok || !data.success) {
+                throw new Error(data.message || 'Conversion failed');
+              }
+              setLeads((prev) =>
+                prev.map((l) => (l._id === item._id ? { ...l, status: 'Client' } : l))
+              );
+              await Promise.all([invalidateCache('clients'), invalidateCache('leads')]);
+              toast.success(
+                'Converted to Client',
+                data.data?.alreadyExisted
+                  ? `${label} was already a client; lead marked as Client.`
+                  : `${label} has been added to Clients!`
+              );
+            } catch (err) {
+              toast.error('Conversion Failed', err.message || 'Could not convert lead.');
+            } finally {
+              setConvertingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const getServicesList = (item) => {
     if (Array.isArray(item.interestedServices) && item.interestedServices.length > 0) {
       return item.interestedServices;
@@ -115,9 +157,9 @@ export default function LeadsScreen() {
       <View style={s.card}>
         <View style={s.cardHeader}>
           <View style={s.orgRow}>
-            <Building2 size={16} color={C.caramelText} />
+            <User size={16} color={C.caramelText} />
             <Text style={s.orgName} numberOfLines={1}>
-              {item.organizationName}
+              {item.ownerName || item.organizationName}
             </Text>
           </View>
           <View
@@ -137,10 +179,12 @@ export default function LeadsScreen() {
           </View>
         </View>
 
-        <View style={s.infoRow}>
-          <User size={13} color={C.textSub} />
-          <Text style={s.infoText}>{item.ownerName}</Text>
-        </View>
+        {item.organizationName ? (
+          <View style={s.infoRow}>
+            <Building2 size={13} color={C.textSub} />
+            <Text style={s.infoText}>{item.organizationName}</Text>
+          </View>
+        ) : null}
 
         <View style={s.infoRow}>
           <Phone size={13} color={C.textSub} />
@@ -167,24 +211,50 @@ export default function LeadsScreen() {
 
         <View style={s.actions}>
           <TouchableOpacity
-            style={s.actionBtn}
-            onPress={() =>
-              router.push({
-                pathname: '/leads/lead-form',
-                params: { id: item._id },
-              })
-            }
+            style={[s.convertBtn, isClient && s.convertBtnDone]}
+            onPress={() => handleConvertToClient(item)}
+            disabled={convertingId === item._id}
+            activeOpacity={0.8}
           >
-            <Pencil size={13} color={C.text} />
-            <Text style={s.actionText}>Edit</Text>
+            <UserCheck size={14} color={isClient ? '#15803D' : C.caramelText} />
+            <Text
+              style={[
+                s.convertBtnText,
+                isClient && s.convertBtnTextDone,
+              ]}
+              numberOfLines={1}
+            >
+              {convertingId === item._id
+                ? 'Converting...'
+                : isClient
+                ? 'Converted'
+                : 'Convert to Client'}
+            </Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={s.actionBtn}
-            onPress={() => handleDelete(item)}
-          >
-            <Trash2 size={13} color={C.danger} />
-            <Text style={[s.actionText, { color: C.danger }]}>Delete</Text>
-          </TouchableOpacity>
+
+          <View style={s.secondaryActions}>
+            <TouchableOpacity
+              style={s.secondaryBtn}
+              onPress={() =>
+                router.push({
+                  pathname: '/leads/lead-form',
+                  params: { id: item._id },
+                })
+              }
+              activeOpacity={0.75}
+            >
+              <Pencil size={13} color={C.text} />
+              <Text style={s.actionText}>Edit</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[s.secondaryBtn, s.deleteActionBtn]}
+              onPress={() => handleDelete(item)}
+              activeOpacity={0.75}
+            >
+              <Trash2 size={13} color={C.danger} />
+              <Text style={[s.actionText, { color: C.danger }]}>Delete</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     );
@@ -231,11 +301,13 @@ export default function LeadsScreen() {
         </View>
 
         <Text style={s.tileTitle} numberOfLines={2}>
-          {item.organizationName}
+          {item.ownerName || item.organizationName}
         </Text>
-        <Text style={s.tileSub} numberOfLines={1}>
-          {item.ownerName}
-        </Text>
+        {item.organizationName ? (
+          <Text style={s.tileSub} numberOfLines={1}>
+            {item.organizationName}
+          </Text>
+        ) : null}
         <Text style={s.tilePhone} numberOfLines={1}>
           {item.phone}
         </Text>
@@ -245,6 +317,28 @@ export default function LeadsScreen() {
             {servicesList.join(' • ')}
           </Text>
         ) : null}
+
+        <TouchableOpacity
+          style={[s.tileConvertBtn, isClient && s.convertBtnDone]}
+          onPress={() => handleConvertToClient(item)}
+          disabled={convertingId === item._id}
+          activeOpacity={0.8}
+        >
+          <UserCheck size={12} color={isClient ? '#15803D' : C.caramelText} />
+          <Text
+            style={[
+              s.tileConvertBtnText,
+              isClient && s.convertBtnTextDone,
+            ]}
+            numberOfLines={1}
+          >
+            {convertingId === item._id
+              ? 'Converting...'
+              : isClient
+              ? 'Converted'
+              : 'Convert to Client'}
+          </Text>
+        </TouchableOpacity>
       </View>
     );
   };
@@ -520,15 +614,78 @@ const s = StyleSheet.create({
   serviceText: { fontFamily: 'Outfit-SemiBold', fontSize: 11.5, color: C.caramelText },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 14,
-    paddingTop: 8,
-    marginTop: 4,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 10,
+    marginTop: 6,
     borderTopWidth: 1,
     borderTopColor: C.border,
   },
+  convertBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: C.caramelBg,
+    borderWidth: 1,
+    borderColor: C.caramel,
+  },
+  convertBtnDone: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
+  },
+  convertBtnText: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 12.5,
+    color: C.caramelText,
+  },
+  convertBtnTextDone: {
+    color: '#15803D',
+  },
+  secondaryActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
+    backgroundColor: C.bg,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  deleteActionBtn: {
+    backgroundColor: C.dangerBg || '#FEE2E2',
+    borderColor: '#FECACA',
+  },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  actionText: { fontFamily: 'Outfit-SemiBold', fontSize: 12.5, color: C.text },
+  actionText: { fontFamily: 'Outfit-SemiBold', fontSize: 12, color: C.text },
+  tileConvertBtn: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: C.caramelBg,
+    borderWidth: 1,
+    borderColor: C.caramel,
+  },
+  tileConvertBtnText: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 11.5,
+    color: C.caramelText,
+  },
 
   // Tile styles
   tileCard: {

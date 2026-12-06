@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getUser } from '@/utils/storage';
 import {
   ArrowLeft,
   Plus,
@@ -48,12 +49,17 @@ const PAYMENT_STYLES = {
 
 export default function ProjectsScreen() {
   const [projects, setProjects] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
 
   const fetchProjects = useCallback(async (isRefresh = false) => {
+    try {
+      const user = await getUser();
+      if (user) setCurrentUser(user);
+    } catch {}
     const cached = await getCached('projects');
     if (Array.isArray(cached) && !isRefresh) {
       setProjects(cached);
@@ -85,10 +91,22 @@ export default function ProjectsScreen() {
     }, [fetchProjects])
   );
 
+  const isCompletedProject = (p) =>
+    p?.status === 'Completed' && Number(p?.completionPercentage) === 100;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return projects.filter((p) => {
-      const matchesFilter = filter === 'All' || p.status === filter;
+      let matchesFilter = true;
+      if (filter === 'Completed') {
+        matchesFilter = isCompletedProject(p);
+      } else if (filter === 'In process') {
+        matchesFilter =
+          p.status === 'In process' ||
+          (p.status === 'Completed' && !isCompletedProject(p));
+      } else if (filter !== 'All') {
+        matchesFilter = p.status === filter;
+      }
       const matchesSearch =
         !q ||
         (p.projectTitle || '').toLowerCase().includes(q) ||
@@ -124,21 +142,43 @@ export default function ProjectsScreen() {
     ]);
   };
 
+  const isStaff = currentUser?.role === 'staff';
+  const isProjectBasedStaff = isStaff && currentUser?.salaryType === 'project_based';
+
+  const openDetail = (item) => {
+    router.push({
+      pathname: '/projects/project-detail',
+      params: { id: item._id },
+    });
+  };
+
   const renderListItem = (item) => {
-    const stStyle = STATUS_STYLES[item.status] || STATUS_STYLES['In process'];
+    const displayStatus =
+      item.status === 'Completed' && Number(item.completionPercentage) < 100
+        ? 'In process'
+        : item.status;
+    const stStyle = STATUS_STYLES[displayStatus] || STATUS_STYLES['In process'];
     const payStyle = PAYMENT_STYLES[item.paymentStatus] || PAYMENT_STYLES.Unpaid;
     const totalAmt = Number(item.amount) || 0;
     const paidAmt = Number(item.paymentAmount) || 0;
+    const staffPayout = Number(item.staffAmount) || 0;
+    const completionPct = Number(item.completionPercentage) || 0;
+    const orgName =
+      item.organizationName || item.clientDetails?.organizationName || 'Client';
 
     return (
-      <View style={s.card}>
+      <TouchableOpacity
+        style={s.card}
+        onPress={() => openDetail(item)}
+        activeOpacity={0.85}
+      >
         <View style={s.cardTop}>
           <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={s.projectTitle}>{item.projectTitle}</Text>
             <View style={s.metaLine}>
               <Building2 size={12} color={C.caramelText} />
               <Text style={s.orgName} numberOfLines={1}>
-                {item.clientDetails?.organizationName || 'Client'}
+                {orgName}
               </Text>
               <Text style={s.dot}>•</Text>
               <User size={12} color={C.textSub} />
@@ -149,7 +189,7 @@ export default function ProjectsScreen() {
           </View>
 
           <View style={[s.statusBadge, { backgroundColor: stStyle.bg }]}>
-            <Text style={[s.statusText, { color: stStyle.text }]}>{item.status}</Text>
+            <Text style={[s.statusText, { color: stStyle.text }]}>{displayStatus}</Text>
           </View>
         </View>
 
@@ -168,110 +208,184 @@ export default function ProjectsScreen() {
             <Clock size={12} color={C.textSub} />
             <Text style={s.infoChipText}>{item.timeline}</Text>
           </View>
+          {item.assignedUserDetails?.name ? (
+            <View style={s.infoChip}>
+              <User size={12} color={C.caramelText} />
+              <Text style={s.infoChipText}>{item.assignedUserDetails.name}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Completion Progress Bar */}
+        <View style={{ marginBottom: 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: 4,
+            }}
+          >
+            <Text style={{ fontFamily: 'Outfit-Medium', fontSize: 11.5, color: C.textSub }}>
+              Completion
+            </Text>
+            <Text style={{ fontFamily: 'Outfit-SemiBold', fontSize: 11.5, color: C.caramelText }}>
+              {completionPct}%
+            </Text>
+          </View>
+          <View
+            style={{
+              height: 6,
+              borderRadius: 4,
+              backgroundColor: C.borderLight || C.border,
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                width: `${completionPct}%`,
+                height: '100%',
+                backgroundColor: C.caramel,
+                borderRadius: 4,
+              }}
+            />
+          </View>
         </View>
 
         <View style={s.paymentBox}>
-          <View style={s.paymentLeft}>
-            <View style={s.amountRow}>
-              <IndianRupee size={14} color={C.text} strokeWidth={2.2} />
-              <Text style={s.amountVal}>{totalAmt.toLocaleString('en-IN')}</Text>
-            </View>
-            {item.paymentStatus !== 'Unpaid' ? (
-              <Text style={s.paidSub}>
-                Paid: ₹{paidAmt.toLocaleString('en-IN')}
-                {item.paymentStatus === 'Partial'
-                  ? ` • Bal: ₹${Math.max(0, totalAmt - paidAmt).toLocaleString('en-IN')}`
-                  : ''}
+          {isProjectBasedStaff ? (
+            <View style={s.paymentLeft}>
+              <Text style={{ fontFamily: 'Outfit-Medium', fontSize: 11, color: C.textSub }}>
+                Your Payout
               </Text>
-            ) : (
-              <Text style={s.paidSub}>No payment received yet</Text>
-            )}
-          </View>
+              <View style={s.amountRow}>
+                <IndianRupee size={14} color={C.text} strokeWidth={2.2} />
+                <Text style={s.amountVal}>{staffPayout.toLocaleString('en-IN')}</Text>
+              </View>
+            </View>
+          ) : (
+            <>
+              <View style={s.paymentLeft}>
+                <View style={s.amountRow}>
+                  <IndianRupee size={14} color={C.text} strokeWidth={2.2} />
+                  <Text style={s.amountVal}>{totalAmt.toLocaleString('en-IN')}</Text>
+                </View>
+                {item.paymentStatus !== 'Unpaid' ? (
+                  <Text style={s.paidSub}>
+                    Paid: ₹{paidAmt.toLocaleString('en-IN')}
+                    {item.paymentStatus === 'Partial'
+                      ? ` • Bal: ₹${Math.max(0, totalAmt - paidAmt).toLocaleString('en-IN')}`
+                      : ''}
+                  </Text>
+                ) : (
+                  <Text style={s.paidSub}>No payment received yet</Text>
+                )}
+              </View>
 
-          <View style={[s.statusBadge, { backgroundColor: payStyle.bg }]}>
-            <Text style={[s.statusText, { color: payStyle.text }]}>
-              {item.paymentStatus}
-            </Text>
-          </View>
+              <View style={[s.statusBadge, { backgroundColor: payStyle.bg }]}>
+                <Text style={[s.statusText, { color: payStyle.text }]}>
+                  {item.paymentStatus}
+                </Text>
+              </View>
+            </>
+          )}
         </View>
 
-        <View style={s.cardFooter}>
-          <TouchableOpacity
-            style={s.actionBtn}
-            onPress={() =>
-              router.push({
-                pathname: '/projects/project-form',
-                params: { id: item._id },
-              })
-            }
-            activeOpacity={0.8}
-          >
-            <Pencil size={13} color={C.text} />
-            <Text style={s.actionBtnText}>Edit</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[s.actionBtn, s.deleteBtn]}
-            onPress={() => handleDelete(item)}
-            activeOpacity={0.8}
-          >
-            <Trash2 size={13} color={C.coralText} />
-            <Text style={[s.actionBtnText, { color: C.coralText }]}>Delete</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
-
-  const renderTileItem = (item) => {
-    const stStyle = STATUS_STYLES[item.status] || STATUS_STYLES['In process'];
-    const payStyle = PAYMENT_STYLES[item.paymentStatus] || PAYMENT_STYLES.Unpaid;
-    const totalAmt = Number(item.amount) || 0;
-
-    return (
-      <View style={s.tileCard}>
-        <View style={s.tileTop}>
-          <View style={[s.statusBadge, { backgroundColor: stStyle.bg }]}>
-            <Text style={[s.statusText, { color: stStyle.text, fontSize: 10 }]}>
-              {item.status}
-            </Text>
-          </View>
-          <View style={s.tileIcons}>
+        {!isStaff && (
+          <View style={s.cardFooter}>
             <TouchableOpacity
-              hitSlop={6}
+              style={s.actionBtn}
               onPress={() =>
                 router.push({
                   pathname: '/projects/project-form',
                   params: { id: item._id },
                 })
               }
+              activeOpacity={0.8}
             >
-              <Pencil size={13} color={C.textSub} />
+              <Pencil size={13} color={C.text} />
+              <Text style={s.actionBtnText}>Edit</Text>
             </TouchableOpacity>
-            <TouchableOpacity hitSlop={6} onPress={() => handleDelete(item)}>
+            <TouchableOpacity
+              style={[s.actionBtn, s.deleteBtn]}
+              onPress={() => handleDelete(item)}
+              activeOpacity={0.8}
+            >
               <Trash2 size={13} color={C.coralText} />
+              <Text style={[s.actionBtnText, { color: C.coralText }]}>Delete</Text>
             </TouchableOpacity>
           </View>
+        )}
+      </TouchableOpacity>
+    );
+  };
+
+  const renderTileItem = (item) => {
+    const displayStatus =
+      item.status === 'Completed' && Number(item.completionPercentage) < 100
+        ? 'In process'
+        : item.status;
+    const stStyle = STATUS_STYLES[displayStatus] || STATUS_STYLES['In process'];
+    const payStyle = PAYMENT_STYLES[item.paymentStatus] || PAYMENT_STYLES.Unpaid;
+    const totalAmt = Number(item.amount) || 0;
+    const staffPayout = Number(item.staffAmount) || 0;
+    const orgName =
+      item.organizationName || item.clientDetails?.organizationName || 'Client';
+
+    return (
+      <TouchableOpacity
+        style={s.tileCard}
+        onPress={() => openDetail(item)}
+        activeOpacity={0.85}
+      >
+        <View style={s.tileTop}>
+          <View style={[s.statusBadge, { backgroundColor: stStyle.bg }]}>
+            <Text style={[s.statusText, { color: stStyle.text, fontSize: 10 }]}>
+              {displayStatus}
+            </Text>
+          </View>
+          {!isStaff && (
+            <View style={s.tileIcons}>
+              <TouchableOpacity
+                hitSlop={6}
+                onPress={() =>
+                  router.push({
+                    pathname: '/projects/project-form',
+                    params: { id: item._id },
+                  })
+                }
+              >
+                <Pencil size={13} color={C.textSub} />
+              </TouchableOpacity>
+              <TouchableOpacity hitSlop={6} onPress={() => handleDelete(item)}>
+                <Trash2 size={13} color={C.coralText} />
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         <Text style={s.tileTitle} numberOfLines={2}>
           {item.projectTitle}
         </Text>
         <Text style={s.tileOrg} numberOfLines={1}>
-          {item.clientDetails?.organizationName || 'Client'}
+          {orgName}
         </Text>
         <Text style={s.tileSvc} numberOfLines={1}>
-          {item.service}
+          {item.service} • {Number(item.completionPercentage) || 0}%
         </Text>
 
         <View style={s.tileBottom}>
-          <Text style={s.tileAmt}>₹{totalAmt.toLocaleString('en-IN')}</Text>
-          <View style={[s.statusBadge, { backgroundColor: payStyle.bg }]}>
-            <Text style={[s.statusText, { color: payStyle.text, fontSize: 10 }]}>
-              {item.paymentStatus}
-            </Text>
-          </View>
+          <Text style={s.tileAmt}>
+            ₹{(isProjectBasedStaff ? staffPayout : totalAmt).toLocaleString('en-IN')}
+          </Text>
+          {!isProjectBasedStaff && (
+            <View style={[s.statusBadge, { backgroundColor: payStyle.bg }]}>
+              <Text style={[s.statusText, { color: payStyle.text, fontSize: 10 }]}>
+                {item.paymentStatus}
+              </Text>
+            </View>
+          )}
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 

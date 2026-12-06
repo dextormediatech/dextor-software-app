@@ -44,8 +44,7 @@ export default function ClientDetailModal({ client, onClose, onEdit, onDelete })
 
             <View style={s.header}>
               <ClientAvatar
-                logo={client.clientLogo}
-                name={client.organizationName}
+                name={client.clientName}
                 index={0}
                 size={56}
                 radius={16}
@@ -53,13 +52,9 @@ export default function ClientDetailModal({ client, onClose, onEdit, onDelete })
               />
               <View style={{ flex: 1, paddingHorizontal: 12 }}>
                 <Text style={s.orgTitle} numberOfLines={2}>
-                  {client.organizationName}
+                  {client.clientName}
                 </Text>
                 <View style={s.subRow}>
-                  <View style={s.typePill}>
-                    <Building2 size={10} color={C.slateText} style={{ marginRight: 4 }} />
-                    <Text style={s.typeText}>{client.organizationType}</Text>
-                  </View>
                   <View
                     style={[
                       s.statusBadge,

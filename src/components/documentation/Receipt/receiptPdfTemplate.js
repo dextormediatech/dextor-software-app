@@ -22,11 +22,10 @@ const formatDateLong = (dateValue) => {
   if (!dateValue) return '—';
   const d = new Date(dateValue);
   if (Number.isNaN(d.getTime())) return String(dateValue);
-  return d.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
 };
 
 export function buildReceiptHtml(receipt) {

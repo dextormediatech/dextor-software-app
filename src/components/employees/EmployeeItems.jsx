@@ -58,6 +58,7 @@ export function EmployeeCard({ item, index, onEdit, onDelete }) {
           </Text>
           <Text style={s.empUsername} numberOfLines={1}>
             @{item.username}
+            {item.designation ? ` • ${item.designation}` : ''}
           </Text>
 
           <View style={s.empMeta}>
@@ -70,6 +71,31 @@ export function EmployeeCard({ item, index, onEdit, onDelete }) {
                 </Text>
               </View>
             ) : null}
+            <View
+              style={[
+                s.phoneWrap,
+                {
+                  backgroundColor:
+                    item.salaryType === 'project_based' ? C.infoBg : C.caramelBg,
+                  paddingHorizontal: 7,
+                  paddingVertical: 2,
+                  borderRadius: 6,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  fontFamily: 'Outfit-Medium',
+                  fontSize: 10.5,
+                  color:
+                    item.salaryType === 'project_based' ? C.info : C.caramelText,
+                }}
+              >
+                {item.salaryType === 'project_based'
+                  ? 'Project Based'
+                  : `Fixed • ₹${Number(item.salaryAmount || 0).toLocaleString('en-IN')}`}
+              </Text>
+            </View>
           </View>
         </View>
 

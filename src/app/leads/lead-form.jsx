@@ -30,7 +30,6 @@ export default function LeadFormPage() {
   const [loading, setLoading] = useState(Boolean(id));
   const [submitting, setSubmitting] = useState(false);
 
-  const [organizationName, setOrganizationName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -51,7 +50,6 @@ export default function LeadFormPage() {
         if (active && data.success && Array.isArray(data.data)) {
           const found = data.data.find((l) => l._id === String(id));
           if (found) {
-            setOrganizationName(found.organizationName || '');
             setOwnerName(found.ownerName || '');
             setPhone(found.phone || '');
             setEmail(found.email || '');
@@ -91,12 +89,8 @@ export default function LeadFormPage() {
   };
 
   const handleSave = async () => {
-    if (!organizationName.trim()) {
-      Alert.alert('Organization Required', 'Please enter organization name.');
-      return;
-    }
     if (!ownerName.trim()) {
-      Alert.alert('Owner Required', 'Please enter owner name.');
+      Alert.alert('Owner Required', 'Please enter lead name.');
       return;
     }
     if (!phone.trim()) {
@@ -112,7 +106,6 @@ export default function LeadFormPage() {
       setSubmitting(true);
 
       const payload = {
-        organizationName: organizationName.trim(),
         ownerName: ownerName.trim(),
         phone: phone.trim(),
         email: email.trim(),
@@ -135,7 +128,7 @@ export default function LeadFormPage() {
 
       toast.success(
         isEdit ? 'Lead Updated' : 'Lead Created',
-        `${organizationName.trim()} saved successfully.`
+        `${ownerName.trim()} saved successfully.`
       );
       router.back();
     } catch (err) {
@@ -170,15 +163,7 @@ export default function LeadFormPage() {
       >
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           <FormField
-            label="Organization Name"
-            value={organizationName}
-            onChangeText={setOrganizationName}
-            placeholder="e.g. Apex Tech Solutions"
-            required
-          />
-
-          <FormField
-            label="Owner Name"
+            label="Client / Owner Name"
             value={ownerName}
             onChangeText={setOwnerName}
             placeholder="e.g. Vikram Mehta"

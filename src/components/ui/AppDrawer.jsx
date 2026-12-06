@@ -30,6 +30,7 @@ import {
 
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
+import { hasPageAccess } from '@/constants/rbac';
 import { getUser, clearSession, getRefreshToken } from '@/utils/storage';
 
 const { width } = Dimensions.get('window');
@@ -61,6 +62,7 @@ export function DrawerAvatarButton({ style }) {
 
 const NAV_ITEMS = [
   {
+    permKey: 'dashboard',
     label: 'Dashboard',
     sub: 'Overview & metrics',
     route: '/(tabs)',
@@ -70,6 +72,7 @@ const NAV_ITEMS = [
     bg: '#F3F5F9',
   },
   {
+    permKey: 'clients',
     label: 'Clients',
     sub: 'Client directory',
     route: '/(tabs)/clients',
@@ -79,6 +82,7 @@ const NAV_ITEMS = [
     bg: C.caramelBg,
   },
   {
+    permKey: 'employees',
     label: 'Team',
     sub: 'Employees & roles',
     route: '/(tabs)/employees',
@@ -88,6 +92,7 @@ const NAV_ITEMS = [
     bg: '#CCFBF1',
   },
   {
+    permKey: 'pipelines',
     label: 'Pipelines',
     sub: 'Meetings & reminders',
     route: '/pipelines',
@@ -97,6 +102,7 @@ const NAV_ITEMS = [
     bg: C.coralBg,
   },
   {
+    permKey: 'leads',
     label: 'Leads',
     sub: 'Prospective organizations',
     route: '/leads',
@@ -106,6 +112,7 @@ const NAV_ITEMS = [
     bg: C.caramelBg,
   },
   {
+    permKey: 'projects',
     label: 'Projects',
     sub: 'Client scope & payments',
     route: '/projects',
@@ -115,6 +122,7 @@ const NAV_ITEMS = [
     bg: '#DBEAFE',
   },
   {
+    permKey: 'bills',
     label: 'Vendor Bills',
     sub: 'Third-party vendor services',
     route: '/bills',
@@ -124,6 +132,7 @@ const NAV_ITEMS = [
     bg: '#DCFCE7',
   },
   {
+    permKey: 'documentation',
     label: 'Docs & Billing',
     sub: 'Quotations, invoices & receipts',
     route: '/(tabs)/documentation',
@@ -133,6 +142,7 @@ const NAV_ITEMS = [
     bg: '#EDE9FE',
   },
   {
+    permKey: 'reports',
     label: 'Reports',
     sub: 'Agency Reports',
     route: '/(tabs)/reports',
@@ -142,6 +152,7 @@ const NAV_ITEMS = [
     bg: '#E0F2FE',
   },
   {
+    permKey: 'settings',
     label: 'Settings',
     sub: 'Services & departments',
     route: '/(tabs)/settings',
@@ -263,16 +274,17 @@ export function AppDrawerProvider({ children }) {
                 <Text style={s.userUsername} numberOfLines={1}>
                   @{user?.username || 'member'}
                 </Text>
-                <View style={s.roleBadge}>
-                  <Text style={s.roleBadgeText}>
-                    {user?.role === 'owner' ? 'Owner' : 'Staff'}
-                  </Text>
-                </View>
               </View>
             </View>
 
-            {user?.department || user?.phoneNumber ? (
+            {user?.department || user?.designation || user?.phoneNumber ? (
               <View style={s.infoSection}>
+                {user?.designation ? (
+                  <View style={s.infoRow}>
+                    <Text style={s.infoLabel}>Designation</Text>
+                    <Text style={s.infoValue}>{user.designation}</Text>
+                  </View>
+                ) : null}
                 {user?.department ? (
                   <View style={s.infoRow}>
                     <Text style={s.infoLabel}>Department</Text>
@@ -292,7 +304,7 @@ export function AppDrawerProvider({ children }) {
 
             <ScrollView style={s.drawerNavScroll} showsVerticalScrollIndicator={false}>
               <Text style={s.drawerSectionLabel}>NAVIGATION</Text>
-              {NAV_ITEMS.map((item) => {
+              {NAV_ITEMS.filter((item) => hasPageAccess(user, item.permKey)).map((item) => {
                 const isActive = item.match.some((m) =>
                   m === '/' ? pathname === '/' : pathname.startsWith(m)
                 );

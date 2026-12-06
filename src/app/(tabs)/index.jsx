@@ -355,11 +355,7 @@ export default function DashboardScreen() {
       (sum, r) => sum + (Number(r.paymentAmount) || 0),
       0
     );
-    const billsMargin = bills.reduce(
-      (sum, b) => sum + ((Number(b.sellingPrice) || 0) - (Number(b.inhousePrice) || 0)),
-      0
-    );
-    const totalRevenue = projectCollection + receiptCollection + billsMargin;
+    const totalRevenue = projectCollection + receiptCollection;
     const recurringCount = activeClients.filter((c) => Boolean(c.isRecurringService)).length;
 
     return {
@@ -370,6 +366,34 @@ export default function DashboardScreen() {
       recurringCount,
     };
   }, [clients, projects, receipts, bills]);
+
+  const isStaff = user?.role === 'staff';
+
+  const staffMetrics = useMemo(() => {
+    const isCompletedProject = (p) =>
+      p?.status === 'Completed' && Number(p?.completionPercentage) === 100;
+    const activeProjects = projects.filter((p) => !isCompletedProject(p));
+    const totalEarned = projects.reduce(
+      (sum, p) => sum + (Number(p.staffAmount) || 0),
+      0
+    );
+    const avgCompletion =
+      activeProjects.length > 0
+        ? Math.round(
+            activeProjects.reduce(
+              (sum, p) => sum + (Number(p.completionPercentage) || 0),
+              0
+            ) / activeProjects.length
+          )
+        : 0;
+
+    return {
+      activeCount: activeProjects.length,
+      totalCount: projects.length,
+      revenueEarnedFormatted: formatCompactInr(totalEarned),
+      avgCompletion,
+    };
+  }, [projects]);
 
   const handleLogout = async () => {
     Alert.alert(
@@ -451,67 +475,124 @@ export default function DashboardScreen() {
           {/* Greeting Hero */}
           <GreetingHero
             userName={userName}
-            subtitle="Here's what's happening at your agency today."
+            subtitle={
+              isStaff
+                ? "Here's an overview of your assigned projects and pipeline."
+                : "Here's what's happening at your agency today."
+            }
           />
 
           {/* 2x2 Metric Grid */}
-          <View style={s.metricsGrid}>
-            <View style={s.gridRow}>
-              <MetricCard
-                title="Active Clients"
-                IconComponent={Users}
-                iconColor={C.caramelText}
-                value={String(clientMetrics.activeCount)}
-                badgeText={
-                  clientMetrics.newThisMonth > 0
-                    ? `+${clientMetrics.newThisMonth} this mo`
-                    : `${clientMetrics.totalCount} total`
-                }
-                badgeType="caramel"
-                delay={100}
-                onPress={() => router.push('/(tabs)/clients')}
-              />
-              <MetricCard
-                title="Client Revenue"
-                IconComponent={TrendingUp}
-                iconColor={C.caramelText}
-                value={clientMetrics.revenueFormatted}
-                badgeText="Overall revenue"
-                badgeType="caramel"
-                delay={150}
-                onPress={() => router.push('/(tabs)/reports')}
-              />
+          {isStaff ? (
+            <View style={s.metricsGrid}>
+              <View style={s.gridRow}>
+                <MetricCard
+                  title="Active Projects"
+                  IconComponent={FolderKanban}
+                  iconColor={C.caramelText}
+                  value={String(staffMetrics.activeCount)}
+                  badgeText={`${staffMetrics.totalCount} assigned`}
+                  badgeType="caramel"
+                  delay={100}
+                  onPress={() => router.push('/projects')}
+                />
+                <MetricCard
+                  title="Revenue Earned"
+                  IconComponent={TrendingUp}
+                  iconColor={C.caramelText}
+                  value={staffMetrics.revenueEarnedFormatted}
+                  badgeText="Project basis"
+                  badgeType="caramel"
+                  delay={150}
+                  onPress={() => router.push('/projects')}
+                />
+              </View>
+              <View style={s.gridRow}>
+                <MetricCard
+                  title="Avg. Completion"
+                  IconComponent={CheckSquare}
+                  iconColor={C.coralText}
+                  value={`${staffMetrics.avgCompletion}%`}
+                  badgeText={
+                    staffMetrics.activeCount > 0
+                      ? `${staffMetrics.activeCount} active`
+                      : 'No active'
+                  }
+                  badgeType="coral"
+                  delay={200}
+                  onPress={() => router.push('/projects')}
+                />
+                <MetricCard
+                  title="Pipelines"
+                  IconComponent={CalendarClock}
+                  iconColor={C.coralText}
+                  value={String(pipelineMetrics.count)}
+                  badgeText={pipelineMetrics.badgeText}
+                  badgeType="coral"
+                  delay={250}
+                  onPress={() => router.push('/pipelines')}
+                />
+              </View>
             </View>
-            <View style={s.gridRow}>
-              <MetricCard
-                title="Pending Invoices"
-                IconComponent={Receipt}
-                iconColor={C.coralText}
-                value={String(invoiceMetrics.pendingCount)}
-                badgeText={
-                  invoiceMetrics.pendingCount > 0
-                    ? `${invoiceMetrics.totalDueFormatted} due`
-                    : 'All settled'
-                }
-                badgeType="coral"
-                delay={200}
-                onPress={() => router.push('/(tabs)/documentation/invoice')}
-              />
-              <MetricCard
-                title="Pipelines"
-                IconComponent={CalendarClock}
-                iconColor={C.coralText}
-                value={String(pipelineMetrics.count)}
-                badgeText={pipelineMetrics.badgeText}
-                badgeType="coral"
-                delay={250}
-                onPress={() => router.push('/pipelines')}
-              />
+          ) : (
+            <View style={s.metricsGrid}>
+              <View style={s.gridRow}>
+                <MetricCard
+                  title="Active Clients"
+                  IconComponent={Users}
+                  iconColor={C.caramelText}
+                  value={String(clientMetrics.activeCount)}
+                  badgeText={
+                    clientMetrics.newThisMonth > 0
+                      ? `+${clientMetrics.newThisMonth} this mo`
+                      : `${clientMetrics.totalCount} total`
+                  }
+                  badgeType="caramel"
+                  delay={100}
+                  onPress={() => router.push('/(tabs)/clients')}
+                />
+                <MetricCard
+                  title="Client Revenue"
+                  IconComponent={TrendingUp}
+                  iconColor={C.caramelText}
+                  value={clientMetrics.revenueFormatted}
+                  badgeText="Overall revenue"
+                  badgeType="caramel"
+                  delay={150}
+                  onPress={() => router.push('/(tabs)/reports')}
+                />
+              </View>
+              <View style={s.gridRow}>
+                <MetricCard
+                  title="Pending Invoices"
+                  IconComponent={Receipt}
+                  iconColor={C.coralText}
+                  value={String(invoiceMetrics.pendingCount)}
+                  badgeText={
+                    invoiceMetrics.pendingCount > 0
+                      ? `${invoiceMetrics.totalDueFormatted} due`
+                      : 'All settled'
+                  }
+                  badgeType="coral"
+                  delay={200}
+                  onPress={() => router.push('/(tabs)/documentation/invoice')}
+                />
+                <MetricCard
+                  title="Pipelines"
+                  IconComponent={CalendarClock}
+                  iconColor={C.coralText}
+                  value={String(pipelineMetrics.count)}
+                  badgeText={pipelineMetrics.badgeText}
+                  badgeType="coral"
+                  delay={250}
+                  onPress={() => router.push('/pipelines')}
+                />
+              </View>
             </View>
-          </View>
+          )}
 
-          {/* Client Engagement Pie Chart */}
-          <ClientRecurringPieChart clients={clients} />
+          {/* Client Engagement Pie Chart (Owner only) */}
+          {!isStaff && <ClientRecurringPieChart clients={clients} />}
 
           {/* Latest 5 Pipelines */}
           <LatestPipelinesCard

@@ -9,6 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { UserPlus, Users } from 'lucide-react-native';
 
 import { C } from '@/constants/appTheme';
@@ -23,20 +24,17 @@ import {
   EmployeeTile,
   getEmployeeTableColumns,
 } from '@/components/employees/EmployeeItems';
-import EmployeeFormModal from '@/components/employees/EmployeeFormModal';
 
-const DEPARTMENTS = ['Design', 'Development', 'Marketing', 'Operations', 'Finance', 'HR'];
+const DEPARTMENTS = ['Software Development', 'Digital Marketing'];
 
 export default function EmployeesScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [filterDept, setFilterDept] = useState('All');
-
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingEmployee, setEditingEmployee] = useState(null);
 
   const fetchEmployees = useCallback(async (isRefresh = false) => {
     try {
@@ -57,9 +55,11 @@ export default function EmployeesScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchEmployees();
-  }, [fetchEmployees]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchEmployees(employees.length > 0);
+    }, [fetchEmployees])
+  );
 
   const filtered = useMemo(() => {
     let list = employees;
@@ -79,13 +79,14 @@ export default function EmployeesScreen() {
   }, [employees, filterDept, search]);
 
   const handleOpenAdd = () => {
-    setEditingEmployee(null);
-    setModalOpen(true);
+    router.push('/employees/employee-form');
   };
 
   const handleOpenEdit = (emp) => {
-    setEditingEmployee(emp);
-    setModalOpen(true);
+    router.push({
+      pathname: '/employees/employee-form',
+      params: { employeeData: JSON.stringify(emp) },
+    });
   };
 
   const handleDeleteEmployee = (employee) => {
@@ -170,9 +171,8 @@ export default function EmployeesScreen() {
           fetchEmployees(true);
         }}
         bottomPadding={insets.bottom + 28}
-        countLabel={`${filtered.length} ${filtered.length === 1 ? 'member' : 'members'}${
-          filterDept !== 'All' ? ` in ${filterDept}` : ''
-        }`}
+        countLabel={`${filtered.length} ${filtered.length === 1 ? 'member' : 'members'}${filterDept !== 'All' ? ` in ${filterDept}` : ''
+          }`}
         statusLabel="Active Directory"
         renderListItem={(item, index) => (
           <EmployeeCard
@@ -207,13 +207,6 @@ export default function EmployeesScreen() {
             onAction={search ? () => setSearch('') : undefined}
           />
         }
-      />
-
-      <EmployeeFormModal
-        visible={modalOpen}
-        editingEmployee={editingEmployee}
-        onClose={() => setModalOpen(false)}
-        onSaved={() => fetchEmployees(true)}
       />
     </View>
   );

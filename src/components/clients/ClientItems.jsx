@@ -33,8 +33,7 @@ export function ClientCard({ item, index, onPress, onEdit, onDelete }) {
       <TouchableOpacity style={s.card} onPress={() => onPress(item)} activeOpacity={0.88}>
         <View style={s.cardTop}>
           <ClientAvatar
-            logo={item.clientLogo}
-            name={item.organizationName}
+            name={item.clientName}
             index={index}
             size={46}
             radius={14}
@@ -43,15 +42,9 @@ export function ClientCard({ item, index, onPress, onEdit, onDelete }) {
 
           <View style={s.cardIdentity}>
             <Text style={s.orgName} numberOfLines={1}>
-              {item.organizationName}
+              {item.clientName}
             </Text>
             <View style={s.subRow}>
-              <View style={s.typePill}>
-                <Building2 size={10} color={C.slateText} style={{ marginRight: 4 }} />
-                <Text style={s.typeText} numberOfLines={1}>
-                  {item.organizationType}
-                </Text>
-              </View>
               <View
                 style={[
                   s.statusBadge,
@@ -177,8 +170,7 @@ export function ClientTile({ item, index, onPress, onEdit, onDelete }) {
       <TouchableOpacity style={s.tileCard} onPress={() => onPress(item)} activeOpacity={0.88}>
         <View style={s.tileTop}>
           <ClientAvatar
-            logo={item.clientLogo}
-            name={item.organizationName}
+            name={item.clientName}
             index={index}
             size={38}
             radius={11}
@@ -193,10 +185,10 @@ export function ClientTile({ item, index, onPress, onEdit, onDelete }) {
         </View>
 
         <Text style={s.tileOrgName} numberOfLines={1}>
-          {item.organizationName}
+          {item.clientName}
         </Text>
         <Text style={s.tileContact} numberOfLines={1}>
-          {item.clientName}
+          {item.clientPhone}
         </Text>
 
         <View style={s.tileServicePill}>
@@ -234,14 +226,13 @@ export function ClientTile({ item, index, onPress, onEdit, onDelete }) {
 export function getClientTableColumns({ onEdit, onDelete }) {
   return [
     {
-      key: 'org',
-      title: 'Organization',
+      key: 'client',
+      title: 'Client',
       width: 170,
       render: (item, index) => (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <ClientAvatar
-            logo={item.clientLogo}
-            name={item.organizationName}
+            name={item.clientName}
             index={index}
             size={28}
             radius={8}
@@ -249,10 +240,10 @@ export function getClientTableColumns({ onEdit, onDelete }) {
           />
           <View style={{ flex: 1 }}>
             <Text style={s.tablePrimary} numberOfLines={1}>
-              {item.organizationName}
+              {item.clientName}
             </Text>
             <Text style={s.tableSub} numberOfLines={1}>
-              {item.organizationType}
+              {item.clientPhone}
             </Text>
           </View>
         </View>

@@ -267,7 +267,7 @@ export default function RevenueReportScreen() {
                   <Text style={s.kpiValue} numberOfLines={1} adjustsFontSizeToFit>
                     ₹{summary.totalRevenue.toLocaleString('en-IN')}
                   </Text>
-                  <Text style={s.kpiFoot}>All-time collected</Text>
+                  <Text style={s.kpiFoot}>Projects &amp; Receipts</Text>
                 </View>
 
                 <View style={[s.kpiCard, { borderTopColor: PBI.cobalt }]}>

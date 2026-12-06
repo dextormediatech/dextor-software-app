@@ -1,5 +1,5 @@
 const DEV_HOST = 'http://192.168.1.45:5000/api';
-const HOTSPOT_DEV_HOST = 'http://10.250.190.171:5000/api';
+const HOTSPOT_DEV_HOST = 'http://10.236.247.171:5000/api';
 const PROD_API_URL = 'https://dextor-software-backend.vercel.app/api';
 
 const getBaseUrl = () => {
@@ -15,6 +15,7 @@ export const ENDPOINTS = {
   LOGIN: `${API_BASE_URL}/auth/login`,
   REGISTER: `${API_BASE_URL}/auth/register`,
   GET_USERS: `${API_BASE_URL}/auth`,
+  GET_ASSIGNEES: `${API_BASE_URL}/auth/assignees`,
   REFRESH: `${API_BASE_URL}/auth/refresh`,
   LOGOUT: `${API_BASE_URL}/auth/logout`,
   UPDATE_USER: (id) => `${API_BASE_URL}/auth/${id}`,
@@ -58,6 +59,7 @@ export const ENDPOINTS = {
   GET_LEADS: `${API_BASE_URL}/leads`,
   CREATE_LEAD: `${API_BASE_URL}/leads`,
   UPDATE_LEAD: (id) => `${API_BASE_URL}/leads/${id}`,
+  CONVERT_LEAD: (id) => `${API_BASE_URL}/leads/${id}/convert`,
   DELETE_LEAD: (id) => `${API_BASE_URL}/leads/${id}`,
   // Report Apis
   GET_REVENUE_REPORT: `${API_BASE_URL}/reports/revenue`,
@@ -65,8 +67,10 @@ export const ENDPOINTS = {
   GET_CLIENT_REPORT: `${API_BASE_URL}/reports/clients`,
   // Project Apis
   GET_PROJECTS: `${API_BASE_URL}/projects`,
+  GET_PROJECT_BY_ID: (id) => `${API_BASE_URL}/projects/${id}`,
   CREATE_PROJECT: `${API_BASE_URL}/projects`,
   UPDATE_PROJECT: (id) => `${API_BASE_URL}/projects/${id}`,
+  UPDATE_PROJECT_COMPLETION: (id) => `${API_BASE_URL}/projects/${id}/completion`,
   DELETE_PROJECT: (id) => `${API_BASE_URL}/projects/${id}`,
   // Bill Apis
   GET_BILLS: `${API_BASE_URL}/bills`,

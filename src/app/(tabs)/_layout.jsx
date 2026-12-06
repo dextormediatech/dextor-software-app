@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { getUser } from '@/utils/storage';
+import { hasPageAccess } from '@/constants/rbac';
 
 const C = {
   active: '#111625',
@@ -24,6 +26,13 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const bottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 8);
   const tabHeight = 56 + bottomPadding;
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    getUser().then((u) => {
+      if (u) setUser(u);
+    });
+  }, []);
 
   const [fontsLoaded, fontError] = useFonts({
     'Outfit-Regular': require('../../../assets/fonts/Outfit-Regular.ttf'),
@@ -44,30 +53,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: C.bg,
-          borderTopWidth: 1,
-          borderTopColor: C.border,
-          height: tabHeight,
-          paddingBottom: bottomPadding,
-          paddingTop: 8,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 10,
-          elevation: 6,
-        },
-        tabBarActiveTintColor: C.active,
-        tabBarInactiveTintColor: C.inactive,
-        tabBarLabelStyle: {
-          fontFamily: 'Outfit-SemiBold',
-          fontSize: 10.5,
-          marginTop: 2,
-        },
-        tabBarItemStyle: {
-          justifyContent: 'center',
-          alignItems: 'center',
-        },
+        tabBarStyle: { display: 'none' },
       }}
     >
       <Tabs.Screen
@@ -83,6 +69,7 @@ export default function TabsLayout() {
         name="employees"
         options={{
           title: 'Team',
+          href: hasPageAccess(user, 'employees') ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
             <Users size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
           ),
@@ -92,6 +79,7 @@ export default function TabsLayout() {
         name="clients"
         options={{
           title: 'Clients',
+          href: hasPageAccess(user, 'clients') ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
             <Handshake size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
           ),
@@ -101,6 +89,7 @@ export default function TabsLayout() {
         name="documentation"
         options={{
           title: 'Docs',
+          href: hasPageAccess(user, 'documentation') ? undefined : null,
           tabBarStyle: { display: 'none' },
           tabBarIcon: ({ color, focused }) => (
             <FileText size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
@@ -111,6 +100,7 @@ export default function TabsLayout() {
         name="reports"
         options={{
           title: 'Reports',
+          href: hasPageAccess(user, 'reports') ? undefined : null,
           tabBarStyle: { display: 'none' },
           tabBarIcon: ({ color, focused }) => (
             <BarChart3 size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
@@ -122,6 +112,7 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: 'Settings',
+          href: hasPageAccess(user, 'settings') ? undefined : null,
           tabBarStyle: { display: 'none' },
           tabBarIcon: ({ color, focused }) => (
             <Settings size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />

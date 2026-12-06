@@ -11,6 +11,7 @@ import {
   Modal,
   FlatList,
   TextInput,
+  Switch,
   StyleSheet,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -24,13 +25,41 @@ import {
   X,
   Check,
   Lock,
+  Calendar,
 } from 'lucide-react-native';
 
-import { C } from '@/constants/appTheme';
+import { C, getTodayIso } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
 import FormField from '@/components/ui/FormField';
+import DatePickerField from '@/components/ui/DatePickerField';
 import { toast } from '@/components/ui/ToastProvider';
+
+const TIMELINE_PERIODS = ['One-Time', 'Monthly', 'Quarterly', 'Half-Yearly', 'Yearly', 'Custom'];
+
+function computeTimelineEnd(startIso, period) {
+  if (!startIso || period === 'One-Time' || period === 'Custom') return '';
+  const parts = String(startIso).trim().split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+  const [y, m, d] = parts;
+  const dt = new Date(y, m - 1, d);
+  if (Number.isNaN(dt.getTime())) return '';
+  if (period === 'Monthly') dt.setMonth(dt.getMonth() + 1);
+  else if (period === 'Quarterly') dt.setMonth(dt.getMonth() + 3);
+  else if (period === 'Half-Yearly') dt.setMonth(dt.getMonth() + 6);
+  else if (period === 'Yearly') dt.setFullYear(dt.getFullYear() + 1);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function formatShortDmy(iso) {
+  if (!iso) return '—';
+  const parts = String(iso).trim().split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
+  return `${String(parts[2]).padStart(2, '0')}-${String(parts[1]).padStart(2, '0')}-${parts[0]}`;
+}
 
 export default function BillFormPage() {
   const { id } = useLocalSearchParams();
@@ -50,6 +79,10 @@ export default function BillFormPage() {
   const [billAmount, setBillAmount] = useState('');
   const [inhousePrice, setInhousePrice] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
+  const [timelinePeriod, setTimelinePeriod] = useState('One-Time');
+  const [timelineStart, setTimelineStart] = useState(getTodayIso());
+  const [timelineEnd, setTimelineEnd] = useState('');
+  const [billedViaInvoice, setBilledViaInvoice] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -88,6 +121,19 @@ export default function BillFormPage() {
               setSellingPrice(
                 found.sellingPrice !== undefined ? String(found.sellingPrice) : ''
               );
+              const period = found.timelinePeriod || 'One-Time';
+              setTimelinePeriod(period);
+              setTimelineStart(
+                found.timelineStart
+                  ? new Date(found.timelineStart).toISOString().split('T')[0]
+                  : getTodayIso()
+              );
+              setTimelineEnd(
+                found.timelineEnd
+                  ? new Date(found.timelineEnd).toISOString().split('T')[0]
+                  : ''
+              );
+              setBilledViaInvoice(found.billedViaInvoice !== false);
 
               const matchedProject =
                 loadedProjects.find((p) => p._id === String(found.projectId)) || {
@@ -179,6 +225,10 @@ export default function BillFormPage() {
         projectId: selectedProject._id,
         inhousePrice: numInhouse,
         sellingPrice: numSelling,
+        timelinePeriod,
+        timelineStart: timelinePeriod === 'One-Time' ? null : timelineStart.trim() || null,
+        timelineEnd: timelinePeriod === 'One-Time' ? null : timelineEnd.trim() || null,
+        billedViaInvoice,
       };
 
       const res = await authFetch(
@@ -332,6 +382,89 @@ export default function BillFormPage() {
                 </Text>
               </View>
             )}
+
+            {/* Service Timeline */}
+            <View style={s.sectionBlock}>
+              <Text style={s.fieldLabel}>SERVICE TIMELINE</Text>
+              <View style={s.chipsWrap}>
+                {TIMELINE_PERIODS.map((period) => {
+                  const active = timelinePeriod === period;
+                  return (
+                    <TouchableOpacity
+                      key={period}
+                      style={[s.chip, active && s.chipActive]}
+                      onPress={() => {
+                        setTimelinePeriod(period);
+                        if (period === 'One-Time') {
+                          setTimelineEnd('');
+                        } else if (period !== 'Custom') {
+                          const start = timelineStart || getTodayIso();
+                          setTimelineStart(start);
+                          setTimelineEnd(computeTimelineEnd(start, period));
+                        }
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[s.chipText, active && s.chipTextActive]}>{period}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {timelinePeriod !== 'One-Time' && (
+              <View style={s.timelineBox}>
+                <View style={s.dateRow}>
+                  <View style={{ flex: 1 }}>
+                    <DatePickerField
+                      label="START DATE"
+                      value={timelineStart}
+                      onChange={(val) => {
+                        setTimelineStart(val);
+                        if (timelinePeriod !== 'Custom') {
+                          const autoEnd = computeTimelineEnd(val, timelinePeriod);
+                          if (autoEnd) setTimelineEnd(autoEnd);
+                        }
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <DatePickerField
+                      label="END DATE"
+                      value={timelineEnd || timelineStart}
+                      onChange={setTimelineEnd}
+                    />
+                  </View>
+                </View>
+                {timelineStart && timelineEnd ? (
+                  <View style={s.timelinePreview}>
+                    <Calendar size={13} color={C.caramelText} />
+                    <Text style={s.timelinePreviewText}>
+                      {timelinePeriod}: {formatShortDmy(timelineStart)} →{' '}
+                      {formatShortDmy(timelineEnd)}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            )}
+
+            {/* Option 1: Billed via Invoice/Receipt Toggle */}
+            <View style={s.toggleCard}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={s.toggleTitle}>Billed via Invoice / Receipt?</Text>
+                <Text style={s.toggleSub}>
+                  {billedViaInvoice
+                    ? `ON: Deducts ₹${Number(inhousePrice || 0).toLocaleString('en-IN')} vendor cost from collected receipt revenue.`
+                    : `OFF: Does not deduct vendor cost from revenue (no income added from bills).`}
+                </Text>
+              </View>
+              <Switch
+                value={billedViaInvoice}
+                onValueChange={setBilledViaInvoice}
+                trackColor={{ false: C.border, true: C.caramel }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
 
             <TouchableOpacity
               style={[s.submitBtn, submitting && { opacity: 0.7 }]}
@@ -594,4 +727,52 @@ const s = StyleSheet.create({
   projectOptTitle: { fontFamily: 'Outfit-Bold', fontSize: 14, color: C.text },
   projectOptMeta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   projectOptSub: { fontFamily: 'Outfit-Regular', fontSize: 12, color: C.textSub },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  chipActive: { backgroundColor: C.caramelBg, borderColor: C.caramel },
+  chipText: { fontFamily: 'Outfit-Medium', fontSize: 12.5, color: C.textSub },
+  chipTextActive: { fontFamily: 'Outfit-SemiBold', color: C.caramelText },
+  timelineBox: {
+    backgroundColor: C.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 12,
+    marginBottom: 14,
+  },
+  dateRow: { flexDirection: 'row', gap: 10 },
+  timelinePreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: C.caramelBg,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 4,
+  },
+  timelinePreviewText: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 12,
+    color: C.caramelText,
+  },
+  toggleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 14,
+    marginBottom: 14,
+  },
+  toggleTitle: { fontFamily: 'Outfit-SemiBold', fontSize: 14, color: C.text, marginBottom: 3 },
+  toggleSub: { fontFamily: 'Outfit-Regular', fontSize: 12, color: C.textSub, lineHeight: 17 },
 });

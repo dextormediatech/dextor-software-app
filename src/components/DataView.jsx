@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { LayoutGrid, List, Table2 } from 'lucide-react-native';
+import Pagination from '@/components/ui/Pagination';
 
 const C = {
   bg: '#F8F9FC',
@@ -51,9 +52,36 @@ export default function DataView({
   statusLabel,
   bottomPadding = 28,
   onRowPress,
+  pageSize = 5,
+  enablePagination = true,
 }) {
   const [internalMode, setInternalMode] = useState(defaultViewMode);
   const mode = controlledViewMode ?? internalMode;
+  const [currentPage, setCurrentPage] = useState(1);
+  const listRef = useRef(null);
+  const tableScrollRef = useRef(null);
+
+  const totalPages = enablePagination
+    ? Math.max(1, Math.ceil(data.length / pageSize))
+    : 1;
+
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(Math.max(1, prev), totalPages));
+  }, [totalPages]);
+
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedData = useMemo(() => {
+    if (!enablePagination) return data;
+    const start = (safePage - 1) * pageSize;
+    return data.slice(start, start + pageSize);
+  }, [data, enablePagination, safePage, pageSize]);
+
+  const handlePageChange = (nextPage) => {
+    const clamped = Math.min(Math.max(1, nextPage), totalPages);
+    setCurrentPage(clamped);
+    listRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+    tableScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+  };
 
   const handleSelectMode = (nextMode) => {
     if (onViewModeChange) {
@@ -121,6 +149,7 @@ export default function DataView({
         </View>
       ) : mode === 'table' ? (
         <ScrollView
+          ref={tableScrollRef}
           contentContainerStyle={[s.tableScrollContent, { paddingBottom: bottomPadding }]}
           showsVerticalScrollIndicator={false}
           refreshControl={refreshCtrl}
@@ -128,69 +157,82 @@ export default function DataView({
           {data.length === 0 ? (
             ListEmptyComponent || null
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={s.tableHorizontalContent}
-            >
-              <View style={s.tableCard}>
-                {/* Header Row */}
-                <View style={s.tableHeaderRow}>
-                  {tableColumns.map((col) => (
-                    <View
-                      key={col.key}
-                      style={[
-                        s.tableCell,
-                        { width: col.width || 130 },
-                        col.align === 'right' && { alignItems: 'flex-end' },
-                        col.align === 'center' && { alignItems: 'center' },
-                      ]}
-                    >
-                      <Text style={s.tableHeaderText} numberOfLines={1}>
-                        {col.title}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.tableHorizontalContent}
+              >
+                <View style={s.tableCard}>
+                  {/* Header Row */}
+                  <View style={s.tableHeaderRow}>
+                    {tableColumns.map((col) => (
+                      <View
+                        key={col.key}
+                        style={[
+                          s.tableCell,
+                          { width: col.width || 130 },
+                          col.align === 'right' && { alignItems: 'flex-end' },
+                          col.align === 'center' && { alignItems: 'center' },
+                        ]}
+                      >
+                        <Text style={s.tableHeaderText} numberOfLines={1}>
+                          {col.title}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
 
-                {/* Data Rows */}
-                {data.map((item, index) => {
-                  const RowContainer = onRowPress ? TouchableOpacity : View;
-                  return (
-                    <RowContainer
-                      key={keyExtractor ? keyExtractor(item, index) : String(index)}
-                      onPress={onRowPress ? () => onRowPress(item) : undefined}
-                      activeOpacity={onRowPress ? 0.75 : undefined}
-                      style={[
-                        s.tableRow,
-                        index % 2 === 1 && s.tableRowAlt,
-                        index === data.length - 1 && { borderBottomWidth: 0 },
-                      ]}
-                    >
-                      {tableColumns.map((col) => (
-                        <View
-                          key={col.key}
-                          style={[
-                            s.tableCell,
-                            { width: col.width || 130 },
-                            col.align === 'right' && { alignItems: 'flex-end' },
-                            col.align === 'center' && { alignItems: 'center' },
-                          ]}
-                        >
-                          {col.render(item, index)}
-                        </View>
-                      ))}
-                    </RowContainer>
-                  );
-                })}
-              </View>
-            </ScrollView>
+                  {/* Data Rows */}
+                  {paginatedData.map((item, index) => {
+                    const RowContainer = onRowPress ? TouchableOpacity : View;
+                    return (
+                      <RowContainer
+                        key={keyExtractor ? keyExtractor(item, index) : String(index)}
+                        onPress={onRowPress ? () => onRowPress(item) : undefined}
+                        activeOpacity={onRowPress ? 0.75 : undefined}
+                        style={[
+                          s.tableRow,
+                          index % 2 === 1 && s.tableRowAlt,
+                          index === paginatedData.length - 1 && { borderBottomWidth: 0 },
+                        ]}
+                      >
+                        {tableColumns.map((col) => (
+                          <View
+                            key={col.key}
+                            style={[
+                              s.tableCell,
+                              { width: col.width || 130 },
+                              col.align === 'right' && { alignItems: 'flex-end' },
+                              col.align === 'center' && { alignItems: 'center' },
+                            ]}
+                          >
+                            {col.render(item, index)}
+                          </View>
+                        ))}
+                      </RowContainer>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+              {enablePagination && (
+                <View style={{ paddingHorizontal: 18 }}>
+                  <Pagination
+                    currentPage={safePage}
+                    totalItems={data.length}
+                    pageSize={pageSize}
+                    onPageChange={handlePageChange}
+                  />
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
       ) : (
         <FlatList
+          ref={listRef}
           key={mode}
-          data={data}
+          data={paginatedData}
           numColumns={mode === 'tile' ? 2 : 1}
           keyExtractor={keyExtractor}
           renderItem={({ item, index }) =>
@@ -209,6 +251,16 @@ export default function DataView({
           ]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={ListEmptyComponent}
+          ListFooterComponent={
+            enablePagination && data.length > 0 ? (
+              <Pagination
+                currentPage={safePage}
+                totalItems={data.length}
+                pageSize={pageSize}
+                onPageChange={handlePageChange}
+              />
+            ) : null
+          }
           refreshControl={refreshCtrl}
         />
       )}

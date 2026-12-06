@@ -1,4 +1,5 @@
 import { DEXTOR_LOGO_DATA_URI } from '@/constants/dextorLogoDataUri';
+import { QR_CODE_DATA_URI } from '@/constants/qrCodeDataUri';
 
 const esc = (val) => {
   if (val === null || val === undefined) return '';
@@ -22,11 +23,10 @@ const formatDateLong = (dateValue) => {
   if (!dateValue) return '—';
   const d = new Date(dateValue);
   if (Number.isNaN(d.getTime())) return String(dateValue);
-  return d.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
 };
 
 function renderNotesHtml(notesRaw) {
@@ -286,6 +286,42 @@ export function buildInvoiceHtml(invoice) {
               </td>
             </tr>
           </table>
+
+          <div style="margin-top:20px; border:1px solid #E2E8F0; border-radius:8px; background-color:#F8FAFC; padding:14px 16px; page-break-inside:avoid;">
+            <table style="width:100%;">
+              <tr>
+                <td style="vertical-align:middle; padding-right:16px;">
+                  <div style="font-size:13px; font-weight:700; color:#0B1018; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:8px;">
+                    Payment &amp; Bank Details
+                  </div>
+                  <table style="width:100%;">
+                    <tr>
+                      <td style="padding:3px 0; font-size:12px; color:#64748B; font-weight:600; width:115px;">NAME:</td>
+                      <td style="padding:3px 0; font-size:12.5px; color:#0B1018; font-weight:700;">SAMEER HITESH MALDE</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:3px 0; font-size:12px; color:#64748B; font-weight:600;">ACCOUNT NO:</td>
+                      <td style="padding:3px 0; font-size:12.5px; color:#0B1018; font-weight:700;">9549331330</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:3px 0; font-size:12px; color:#64748B; font-weight:600;">IFSC CODE:</td>
+                      <td style="padding:3px 0; font-size:12.5px; color:#0B1018; font-weight:700;">KKBK0001416</td>
+                    </tr>
+                  </table>
+                </td>
+                <td style="width:120px; text-align:right; vertical-align:middle;">
+                  <img
+                    src="${QR_CODE_DATA_URI}"
+                    alt="Payment QR Code"
+                    style="width:108px; height:108px; object-fit:contain; border:1px solid #E2E8F0; border-radius:6px; background-color:#FFFFFF; padding:4px;"
+                  />
+                  <div style="font-size:10px; color:#64748B; text-align:center; margin-top:4px; font-weight:600;">
+                    Scan to Pay
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </div>
 
           ${notesHtml}
         </td>

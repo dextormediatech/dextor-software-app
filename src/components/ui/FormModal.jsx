@@ -17,7 +17,7 @@ import Animated, { SlideInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { X, ArrowRight, ImagePlus } from 'lucide-react-native';
+import { X, ArrowRight, ImagePlus, Check } from 'lucide-react-native';
 
 import { C } from '@/constants/appTheme';
 import FormField from '@/components/ui/FormField';
@@ -239,6 +239,165 @@ export default function FormModal({
                         trackColor={{ false: C.border, true: trackActiveColor }}
                         thumbColor={value ? activeColor : '#F4F4F5'}
                       />
+                    </View>
+                  );
+                }
+
+                if (type === 'navPermissions') {
+                  const navMap = value && typeof value === 'object' ? value : {};
+                  const options = field.options || [];
+
+                  const toggleParent = (opt) => {
+                    const children = Array.isArray(opt.children) ? opt.children : [];
+                    const currentActive =
+                      children.length > 0
+                        ? children.some((c) => Boolean(navMap[c.key])) || Boolean(navMap[opt.key])
+                        : Boolean(navMap[opt.key]);
+                    const nextVal = !currentActive;
+                    const next = { ...navMap, [opt.key]: nextVal };
+                    for (const child of children) {
+                      next[child.key] = nextVal;
+                    }
+                    setField(field.name)(next);
+                  };
+
+                  const toggleChild = (parentOpt, childOpt) => {
+                    const nextChildVal = !navMap[childOpt.key];
+                    const next = { ...navMap, [childOpt.key]: nextChildVal };
+                    const siblings = parentOpt.children || [];
+                    // Ensure sibling keys are explicitly boolean so backend knows child granularity is active
+                    for (const sib of siblings) {
+                      if (!(sib.key in next)) {
+                        next[sib.key] = Boolean(navMap[parentOpt.key]);
+                      }
+                    }
+                    next[childOpt.key] = nextChildVal;
+                    next[parentOpt.key] = siblings.some((s) => Boolean(next[s.key]));
+                    setField(field.name)(next);
+                  };
+
+                  const setAll = (flag) => {
+                    const next = {};
+                    options.forEach((opt) => {
+                      next[opt.key] = flag;
+                      if (Array.isArray(opt.children)) {
+                        opt.children.forEach((c) => {
+                          next[c.key] = flag;
+                        });
+                      }
+                    });
+                    setField(field.name)(next);
+                  };
+
+                  return (
+                    <View key={fieldKey} style={s.navPermWrap}>
+                      <View style={s.navPermHeader}>
+                        <Text style={s.imageLabel}>{field.label}</Text>
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                          <TouchableOpacity onPress={() => setAll(true)} hitSlop={6}>
+                            <Text style={s.navPermAction}>Select All</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => setAll(false)} hitSlop={6}>
+                            <Text style={[s.navPermAction, { color: C.textSub }]}>Clear</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                      {field.helperText ? (
+                        <Text style={[s.imageHint, { marginBottom: 8 }]}>{field.helperText}</Text>
+                      ) : null}
+                      <View style={s.navPermGrid}>
+                        {options.map((opt) => {
+                          const children = Array.isArray(opt.children) ? opt.children : [];
+                          const enabled =
+                            children.length > 0
+                              ? children.some((c) => Boolean(navMap[c.key])) || Boolean(navMap[opt.key])
+                              : Boolean(navMap[opt.key]);
+
+                          if (children.length === 0) {
+                            return (
+                              <TouchableOpacity
+                                key={opt.key}
+                                style={[s.navPermChip, enabled && s.navPermChipActive]}
+                                onPress={() => toggleParent(opt)}
+                                activeOpacity={0.75}
+                              >
+                                <View style={[s.navPermCheck, enabled && s.navPermCheckActive]}>
+                                  {enabled ? <Check size={10} color="#FFFFFF" strokeWidth={3} /> : null}
+                                </View>
+                                <Text
+                                  style={[
+                                    s.navPermChipText,
+                                    enabled && s.navPermChipTextActive,
+                                  ]}
+                                >
+                                  {opt.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          }
+
+                          return (
+                            <View key={opt.key} style={s.navPermGroup}>
+                              <TouchableOpacity
+                                style={[s.navPermChip, enabled && s.navPermChipActive, { alignSelf: 'flex-start' }]}
+                                onPress={() => toggleParent(opt)}
+                                activeOpacity={0.75}
+                              >
+                                <View style={[s.navPermCheck, enabled && s.navPermCheckActive]}>
+                                  {enabled ? <Check size={10} color="#FFFFFF" strokeWidth={3} /> : null}
+                                </View>
+                                <Text
+                                  style={[
+                                    s.navPermChipText,
+                                    enabled && s.navPermChipTextActive,
+                                  ]}
+                                >
+                                  {opt.label}
+                                </Text>
+                              </TouchableOpacity>
+
+                              <View style={s.navPermChildrenRow}>
+                                {children.map((child) => {
+                                  const childEnabled =
+                                    child.key in navMap
+                                      ? Boolean(navMap[child.key])
+                                      : Boolean(navMap[opt.key]);
+                                  return (
+                                    <TouchableOpacity
+                                      key={child.key}
+                                      style={[
+                                        s.navPermSubChip,
+                                        childEnabled && s.navPermChipActive,
+                                      ]}
+                                      onPress={() => toggleChild(opt, child)}
+                                      activeOpacity={0.75}
+                                    >
+                                      <View
+                                        style={[
+                                          s.navPermCheck,
+                                          childEnabled && s.navPermCheckActive,
+                                        ]}
+                                      >
+                                        {childEnabled ? (
+                                          <Check size={10} color="#FFFFFF" strokeWidth={3} />
+                                        ) : null}
+                                      </View>
+                                      <Text
+                                        style={[
+                                          s.navPermSubText,
+                                          childEnabled && s.navPermChipTextActive,
+                                        ]}
+                                      >
+                                        {child.label}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  );
+                                })}
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
                     </View>
                   );
                 }
@@ -486,6 +645,73 @@ const s = StyleSheet.create({
     borderRadius: 9,
   },
   imageRemoveText: { fontFamily: 'Outfit-SemiBold', fontSize: 12, color: C.danger },
+  navPermWrap: { marginBottom: 14 },
+  navPermHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  navPermAction: { fontFamily: 'Outfit-SemiBold', fontSize: 11.5, color: C.caramelText },
+  navPermGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  navPermChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: C.inputBg,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  navPermChipActive: {
+    backgroundColor: C.caramelBg,
+    borderColor: C.caramel,
+  },
+  navPermCheck: {
+    width: 15,
+    height: 15,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navPermCheckActive: {
+    backgroundColor: C.caramel,
+    borderColor: C.caramel,
+  },
+  navPermChipText: { fontFamily: 'Outfit-Medium', fontSize: 12, color: C.textSub },
+  navPermChipTextActive: { fontFamily: 'Outfit-SemiBold', color: C.caramelText },
+  navPermGroup: {
+    width: '100%',
+    backgroundColor: C.inputBg,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 10,
+    gap: 8,
+  },
+  navPermChildrenRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingLeft: 8,
+  },
+  navPermSubChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  navPermSubText: { fontFamily: 'Outfit-Medium', fontSize: 11.5, color: C.textSub },
   submitBtn: { marginTop: 10, borderRadius: 14, overflow: 'hidden' },
   submitGrad: { paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
   submitText: { fontFamily: 'Outfit-Bold', fontSize: 15, color: '#FFFFFF', letterSpacing: 0.3 },

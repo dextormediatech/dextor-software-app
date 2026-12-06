@@ -19,9 +19,10 @@ import {
   FolderKanban,
   Store,
   Search,
+  Calendar,
 } from 'lucide-react-native';
 
-import { C } from '@/constants/appTheme';
+import { C, formatDisplayDate } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
 import { authFetch } from '@/utils/authFetch';
 import { getCached, setCached } from '@/utils/cache';
@@ -152,6 +153,16 @@ export default function BillsScreen() {
               : ''}
           </Text>
         </View>
+
+        {item.timelinePeriod && item.timelinePeriod !== 'One-Time' && item.timelineStart && item.timelineEnd ? (
+          <View style={s.metaLine}>
+            <Calendar size={13} color={C.caramelText} />
+            <Text style={s.projectText} numberOfLines={1}>
+              {item.timelinePeriod}: {formatDisplayDate(item.timelineStart)} →{' '}
+              {formatDisplayDate(item.timelineEnd)}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={s.priceRow}>
           <View style={s.priceCell}>

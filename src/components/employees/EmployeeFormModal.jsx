@@ -1,13 +1,14 @@
 import React, { useMemo } from 'react';
-import { User, Phone, AtSign, KeyRound } from 'lucide-react-native';
+import { User, Phone, AtSign, KeyRound, Briefcase } from 'lucide-react-native';
 
 import { C } from '@/constants/appTheme';
 import { ENDPOINTS } from '@/constants/api';
+import { NAV_PAGES, DEFAULT_STAFF_NAV } from '@/constants/rbac';
 import { authFetch } from '@/utils/authFetch';
 import FormModal from '@/components/ui/FormModal';
 import { toast } from '@/components/ui/ToastProvider';
 
-const DEPARTMENTS = ['Design', 'Development', 'Marketing', 'Operations', 'Finance', 'HR'];
+const DEPARTMENTS = ['Software Development', 'Digital Marketing'];
 const ROLES = ['staff', 'owner'];
 
 export default function EmployeeFormModal({ visible, editingEmployee, onClose, onSaved }) {
@@ -18,7 +19,12 @@ export default function EmployeeFormModal({ visible, editingEmployee, onClose, o
       name: editingEmployee?.name || '',
       phoneNumber: editingEmployee?.phoneNumber || '',
       department: editingEmployee?.department || 'Development',
+      designation: editingEmployee?.designation || '',
       role: editingEmployee?.role || 'staff',
+      nav_json:
+        editingEmployee?.nav_json && typeof editingEmployee.nav_json === 'object'
+          ? editingEmployee.nav_json
+          : DEFAULT_STAFF_NAV,
       username: editingEmployee?.username || '',
       password: '',
     }),
@@ -50,12 +56,27 @@ export default function EmployeeFormModal({ visible, editingEmployee, onClose, o
         options: DEPARTMENTS,
       },
       {
+        name: 'designation',
+        label: 'Designation',
+        icon: <Briefcase size={15} color={C.textSub} />,
+        placeholder: 'e.g. Senior Developer, Social Media Manager',
+        autoCapitalize: 'words',
+      },
+      {
         name: 'role',
         label: 'System Role',
         type: 'chips',
         options: ROLES,
         capitalize: true,
         required: true,
+      },
+      {
+        name: 'nav_json',
+        label: 'Page Access Permissions',
+        type: 'navPermissions',
+        options: NAV_PAGES,
+        helperText: 'Select which pages this employee can access.',
+        visibleWhen: (form) => form.role !== 'owner',
       },
       {
         name: 'username',
@@ -93,7 +114,9 @@ export default function EmployeeFormModal({ visible, editingEmployee, onClose, o
         name: form.name.trim(),
         phoneNumber: form.phoneNumber.trim(),
         department: form.department,
+        designation: (form.designation || '').trim(),
         role: form.role,
+        nav_json: form.role === 'owner' ? {} : form.nav_json || {},
         username: form.username.trim(),
       };
       if (form.password.trim()) {
@@ -137,8 +160,8 @@ export default function EmployeeFormModal({ visible, editingEmployee, onClose, o
       title={isEdit ? 'Edit Member Profile' : 'Add Team Member'}
       subtitle={
         isEdit
-          ? 'Update details, department, or reset access key'
-          : 'Enrol an employee with department & credentials'
+          ? 'Update details, designation, permissions, or access key'
+          : 'Enrol an employee with designation, permissions & credentials'
       }
       fields={fields}
       initialValues={initialValues}
