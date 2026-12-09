@@ -159,6 +159,7 @@ export default function DashboardScreen() {
   const [projects, setProjects] = useState([]);
   const [receipts, setReceipts] = useState([]);
   const [bills, setBills] = useState([]);
+  const [tasks, setTasks] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchDashboardData = useCallback(async () => {
@@ -169,23 +170,26 @@ export default function DashboardScreen() {
       getCached('projects'),
       getCached('receipts'),
       getCached('bills'),
-    ]).then(([cCached, iCached, pCached, projCached, recCached, billCached]) => {
+      getCached('tasks'),
+    ]).then(([cCached, iCached, pCached, projCached, recCached, billCached, tCached]) => {
       if (Array.isArray(cCached)) setClients(cCached);
       if (Array.isArray(iCached)) setInvoices(iCached);
       if (Array.isArray(pCached)) setPipelines(pCached);
       if (Array.isArray(projCached)) setProjects(projCached);
       if (Array.isArray(recCached)) setReceipts(recCached);
       if (Array.isArray(billCached)) setBills(billCached);
+      if (Array.isArray(tCached)) setTasks(tCached);
     });
 
     try {
-      const [clientsRes, invoicesRes, pipelinesRes, projectsRes, receiptsRes, billsRes] = await Promise.all([
+      const [clientsRes, invoicesRes, pipelinesRes, projectsRes, receiptsRes, billsRes, tasksRes] = await Promise.all([
         authFetch(ENDPOINTS.GET_CLIENTS).catch(() => null),
         authFetch(ENDPOINTS.GET_INVOICES).catch(() => null),
         authFetch(ENDPOINTS.GET_PIPELINES).catch(() => null),
         authFetch(ENDPOINTS.GET_PROJECTS).catch(() => null),
         authFetch(ENDPOINTS.GET_RECEIPTS).catch(() => null),
         authFetch(ENDPOINTS.GET_BILLS).catch(() => null),
+        authFetch(ENDPOINTS.GET_TASKS).catch(() => null),
       ]);
 
       if (clientsRes) {
@@ -262,6 +266,19 @@ export default function DashboardScreen() {
           if (bData.success && Array.isArray(bData.data)) {
             setBills(bData.data);
             setCached('bills', bData.data);
+          }
+        }
+      }
+
+      if (tasksRes) {
+        if (tasksRes.status === 404) {
+          setTasks([]);
+          setCached('tasks', []);
+        } else {
+          const tData = await tasksRes.json();
+          if (tData.success && Array.isArray(tData.data)) {
+            setTasks(tData.data);
+            setCached('tasks', tData.data);
           }
         }
       }
@@ -368,6 +385,10 @@ export default function DashboardScreen() {
   }, [clients, projects, receipts, bills]);
 
   const isStaff = user?.role === 'staff';
+  const pendingTasks = useMemo(
+    () => tasks.filter((t) => t.status !== 'Completed'),
+    [tasks]
+  );
 
   const staffMetrics = useMemo(() => {
     const isCompletedProject = (p) =>
@@ -436,14 +457,16 @@ export default function DashboardScreen() {
       <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
 
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={[
           s.scroll,
           {
             paddingTop: Math.max(insets.top + 14, 28),
-            paddingBottom: 28,
+            paddingBottom: Math.max(insets.bottom + 40, 56),
           },
         ]}
         showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -477,12 +500,12 @@ export default function DashboardScreen() {
             userName={userName}
             subtitle={
               isStaff
-                ? "Here's an overview of your assigned projects and pipeline."
+                ? "Here's an overview of your assigned projects."
                 : "Here's what's happening at your agency today."
             }
           />
 
-          {/* 2x2 Metric Grid */}
+          {/* KPI Grid */}
           {isStaff ? (
             <View style={s.metricsGrid}>
               <View style={s.gridRow}>
@@ -504,7 +527,7 @@ export default function DashboardScreen() {
                   badgeText="Project basis"
                   badgeType="caramel"
                   delay={150}
-                  onPress={() => router.push('/projects')}
+                  onPress={() => router.push('/payouts')}
                 />
               </View>
               <View style={s.gridRow}>
@@ -523,14 +546,16 @@ export default function DashboardScreen() {
                   onPress={() => router.push('/projects')}
                 />
                 <MetricCard
-                  title="Pipelines"
-                  IconComponent={CalendarClock}
+                  title="Pending Tasks"
+                  IconComponent={CheckSquare}
                   iconColor={C.coralText}
-                  value={String(pipelineMetrics.count)}
-                  badgeText={pipelineMetrics.badgeText}
+                  value={String(pendingTasks.length)}
+                  badgeText={
+                    pendingTasks.length > 0 ? 'Action needed' : 'All caught up'
+                  }
                   badgeType="coral"
                   delay={250}
-                  onPress={() => router.push('/pipelines')}
+                  onPress={() => router.push('/tasks')}
                 />
               </View>
             </View>
@@ -594,10 +619,12 @@ export default function DashboardScreen() {
           {/* Client Engagement Pie Chart (Owner only) */}
           {!isStaff && <ClientRecurringPieChart clients={clients} />}
 
-          {/* Latest 5 Pipelines */}
-          <LatestPipelinesCard
-            pipelines={pipelines}
-          />
+          {/* Latest 5 Pipelines (Owner only) */}
+          {!isStaff && (
+            <LatestPipelinesCard
+              pipelines={pipelines}
+            />
+          )}
         </View>
       </ScrollView>
 
@@ -1357,5 +1384,68 @@ const modalStyles = StyleSheet.create({
     fontFamily: 'Outfit-SemiBold',
     fontSize: 14,
     color: C.danger,
+  },
+  staffTasksCard: {
+    backgroundColor: C.card,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 16,
+    marginTop: 14,
+    gap: 10,
+  },
+  staffTasksHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  staffTasksTitle: {
+    fontFamily: 'Outfit-Bold',
+    fontSize: 15,
+    color: C.text,
+  },
+  staffTasksLink: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 12.5,
+    color: C.caramelText,
+  },
+  staffTasksEmpty: {
+    fontFamily: 'Outfit-Regular',
+    fontSize: 13,
+    color: C.textSub,
+    paddingVertical: 10,
+  },
+  staffTaskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: C.bg,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  staffTaskRowTitle: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 13.5,
+    color: C.text,
+  },
+  staffTaskRowSub: {
+    fontFamily: 'Outfit-Regular',
+    fontSize: 11.5,
+    color: C.textSub,
+    marginTop: 2,
+  },
+  staffTaskStatusPill: {
+    backgroundColor: C.caramelBg,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  staffTaskStatusText: {
+    fontFamily: 'Outfit-SemiBold',
+    fontSize: 10.5,
+    color: C.caramelText,
   },
 });

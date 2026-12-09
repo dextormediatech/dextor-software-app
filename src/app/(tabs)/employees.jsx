@@ -78,6 +78,13 @@ export default function EmployeesScreen() {
     return list;
   }, [employees, filterDept, search]);
 
+  const handleOpenDetail = (emp) => {
+    router.push({
+      pathname: '/employees/employee-detail',
+      params: { id: emp._id },
+    });
+  };
+
   const handleOpenAdd = () => {
     router.push('/employees/employee-form');
   };
@@ -178,6 +185,7 @@ export default function EmployeesScreen() {
           <EmployeeCard
             item={item}
             index={index}
+            onPress={handleOpenDetail}
             onEdit={handleOpenEdit}
             onDelete={handleDeleteEmployee}
           />
@@ -186,10 +194,12 @@ export default function EmployeesScreen() {
           <EmployeeTile
             item={item}
             index={index}
+            onPress={handleOpenDetail}
             onEdit={handleOpenEdit}
             onDelete={handleDeleteEmployee}
           />
         )}
+        onRowPress={handleOpenDetail}
         tableColumns={getEmployeeTableColumns({
           onEdit: handleOpenEdit,
           onDelete: handleDeleteEmployee,

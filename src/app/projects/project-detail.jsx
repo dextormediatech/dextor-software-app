@@ -53,6 +53,7 @@ export default function ProjectDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [savingPct, setSavingPct] = useState(false);
   const [completionPct, setCompletionPct] = useState(0);
+  const [payoutInfo, setPayoutInfo] = useState(null);
 
   const trackWidthRef = useRef(0);
   const trackXRef = useRef(0);
@@ -61,9 +62,10 @@ export default function ProjectDetailScreen() {
   const loadProject = useCallback(async () => {
     if (!id) return;
     try {
-      const [user, res] = await Promise.all([
+      const [user, res, payoutRes] = await Promise.all([
         getUser(),
         authFetch(ENDPOINTS.GET_PROJECT_BY_ID(String(id))),
+        authFetch(`${ENDPOINTS.GET_PAYOUTS}?projectId=${encodeURIComponent(String(id))}`).catch(() => null),
       ]);
       if (user) {
         setCurrentUser(user);
@@ -74,6 +76,14 @@ export default function ProjectDetailScreen() {
         setCompletionPct(Number(data.data.completionPercentage) || 0);
       } else {
         toast.error('Load Failed', data.message || 'Could not load project.');
+      }
+      if (payoutRes && payoutRes.ok) {
+        const payData = await payoutRes.json();
+        if (payData.success && Array.isArray(payData.data) && payData.data.length > 0) {
+          setPayoutInfo(payData.data[0]);
+        } else {
+          setPayoutInfo(null);
+        }
       }
     } catch {
       toast.error('Connection Issue', 'Unable to load project details.');
@@ -314,12 +324,43 @@ export default function ProjectDetailScreen() {
             </Text>
 
             {isProjectBasedStaff ? (
-              <View style={s.payoutHighlight}>
-                <Text style={s.payoutLabel}>Assigned Payout (Project Based)</Text>
-                <View style={s.amountRow}>
-                  <IndianRupee size={20} color={C.emerald || C.caramelText} strokeWidth={2.5} />
-                  <Text style={s.payoutValue}>
-                    {Number(project.staffAmount || 0).toLocaleString('en-IN')}
+              <View style={{ gap: 10 }}>
+                <View style={s.payoutHighlight}>
+                  <Text style={s.payoutLabel}>Assigned Payout (Project Based)</Text>
+                  <View style={s.amountRow}>
+                    <IndianRupee size={20} color={C.emerald || C.caramelText} strokeWidth={2.5} />
+                    <Text style={s.payoutValue}>
+                      {Number(project.staffAmount || 0).toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                </View>
+                <View style={s.finRow}>
+                  <Text style={s.finLabel}>Paid Received</Text>
+                  <Text style={[s.finVal, { color: '#15803D' }]}>
+                    ₹{Number(payoutInfo?.paidAmount || 0).toLocaleString('en-IN')}
+                  </Text>
+                </View>
+                <View style={s.finRow}>
+                  <Text style={s.finLabel}>Remaining Balance</Text>
+                  <Text
+                    style={[
+                      s.finVal,
+                      {
+                        color:
+                          (payoutInfo
+                            ? payoutInfo.balanceAmount
+                            : Number(project.staffAmount || 0)) > 0
+                            ? C.coralText
+                            : '#15803D',
+                      },
+                    ]}
+                  >
+                    ₹
+                    {Number(
+                      payoutInfo
+                        ? payoutInfo.balanceAmount
+                        : project.staffAmount || 0
+                    ).toLocaleString('en-IN')}
                   </Text>
                 </View>
               </View>
@@ -348,12 +389,43 @@ export default function ProjectDetailScreen() {
                   </View>
                 )}
                 {project.assignedUserDetails?.salaryType === 'project_based' && (
-                  <View style={s.finRow}>
-                    <Text style={s.finLabel}>Staff Payout ({project.assignedUserDetails.name})</Text>
-                    <Text style={[s.finVal, { color: C.caramelText }]}>
-                      ₹{Number(project.staffAmount || 0).toLocaleString('en-IN')}
-                    </Text>
-                  </View>
+                  <>
+                    <View style={s.finRow}>
+                      <Text style={s.finLabel}>Staff Payout ({project.assignedUserDetails.name})</Text>
+                      <Text style={[s.finVal, { color: C.caramelText }]}>
+                        ₹{Number(project.staffAmount || 0).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                    <View style={s.finRow}>
+                      <Text style={s.finLabel}>Staff Paid</Text>
+                      <Text style={[s.finVal, { color: '#15803D' }]}>
+                        ₹{Number(payoutInfo?.paidAmount || 0).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                    <View style={s.finRow}>
+                      <Text style={s.finLabel}>Staff Balance</Text>
+                      <Text
+                        style={[
+                          s.finVal,
+                          {
+                            color:
+                              (payoutInfo
+                                ? payoutInfo.balanceAmount
+                                : Number(project.staffAmount || 0)) > 0
+                                ? C.coralText
+                                : '#15803D',
+                          },
+                        ]}
+                      >
+                        ₹
+                        {Number(
+                          payoutInfo
+                            ? payoutInfo.balanceAmount
+                            : project.staffAmount || 0
+                        ).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                  </>
                 )}
               </View>
             )}

@@ -1,10 +1,24 @@
 export const NAV_PAGES = [
   { key: 'dashboard', label: 'Dashboard' },
-  { key: 'clients', label: 'Clients' },
-  { key: 'employees', label: 'Team' },
+  {
+    key: 'management',
+    label: 'Management',
+    children: [
+      { key: 'employees', label: 'Team' },
+      { key: 'clients', label: 'Clients' },
+      { key: 'leads', label: 'Leads' },
+    ],
+  },
   { key: 'pipelines', label: 'Pipelines' },
-  { key: 'leads', label: 'Leads' },
-  { key: 'projects', label: 'Projects' },
+  {
+    key: 'projects_hub',
+    label: 'Projects',
+    children: [
+      { key: 'projects', label: 'Projects' },
+      { key: 'project_costs', label: 'Cost' },
+    ],
+  },
+  { key: 'tasks', label: 'Tasks' },
   { key: 'bills', label: 'Vendor Bills' },
   {
     key: 'documentation',
@@ -23,6 +37,7 @@ export const NAV_PAGES = [
       { key: 'reports_sales', label: 'Revenue' },
       { key: 'reports_clients', label: 'Outstanding' },
       { key: 'reports_client_report', label: 'Client Report' },
+      { key: 'reports_project_margins', label: 'Margins' },
     ],
   },
   {
@@ -37,6 +52,7 @@ export const NAV_PAGES = [
 
 export const DEFAULT_STAFF_NAV = {
   dashboard: true,
+  tasks: true,
 };
 
 const PARENT_BY_CHILD = {};

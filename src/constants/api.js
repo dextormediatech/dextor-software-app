@@ -1,5 +1,5 @@
 const DEV_HOST = 'http://192.168.1.45:5000/api';
-const HOTSPOT_DEV_HOST = 'http://10.236.247.171:5000/api';
+const HOTSPOT_DEV_HOST = 'http://10.250.108.171:5000/api';
 const PROD_API_URL = 'https://dextor-software-backend.vercel.app/api';
 
 const getBaseUrl = () => {
@@ -16,6 +16,8 @@ export const ENDPOINTS = {
   REGISTER: `${API_BASE_URL}/auth/register`,
   GET_USERS: `${API_BASE_URL}/auth`,
   GET_ASSIGNEES: `${API_BASE_URL}/auth/assignees`,
+  GET_USER_DETAILS: (id) => `${API_BASE_URL}/auth/${id}/details`,
+  SAVE_PUSH_TOKEN: `${API_BASE_URL}/auth/push-token`,
   REFRESH: `${API_BASE_URL}/auth/refresh`,
   LOGOUT: `${API_BASE_URL}/auth/logout`,
   UPDATE_USER: (id) => `${API_BASE_URL}/auth/${id}`,
@@ -65,6 +67,7 @@ export const ENDPOINTS = {
   GET_REVENUE_REPORT: `${API_BASE_URL}/reports/revenue`,
   GET_OUTSTANDING_REPORT: `${API_BASE_URL}/reports/outstanding`,
   GET_CLIENT_REPORT: `${API_BASE_URL}/reports/clients`,
+  GET_PROJECT_MARGIN_REPORT: `${API_BASE_URL}/reports/project-margins`,
   // Project Apis
   GET_PROJECTS: `${API_BASE_URL}/projects`,
   GET_PROJECT_BY_ID: (id) => `${API_BASE_URL}/projects/${id}`,
@@ -78,4 +81,20 @@ export const ENDPOINTS = {
   CREATE_BILL: `${API_BASE_URL}/bills`,
   UPDATE_BILL: (id) => `${API_BASE_URL}/bills/${id}`,
   DELETE_BILL: (id) => `${API_BASE_URL}/bills/${id}`,
+  // Project Costs Apis
+  GET_PROJECT_COSTS: `${API_BASE_URL}/project-costs`,
+  CREATE_PROJECT_COST: `${API_BASE_URL}/project-costs`,
+  UPDATE_PROJECT_COST: (id) => `${API_BASE_URL}/project-costs/${id}`,
+  DELETE_PROJECT_COST: (id) => `${API_BASE_URL}/project-costs/${id}`,
+  // Task Apis
+  GET_TASKS: `${API_BASE_URL}/tasks`,
+  GET_TASK_BY_ID: (id) => `${API_BASE_URL}/tasks/${id}`,
+  CREATE_TASK: `${API_BASE_URL}/tasks`,
+  UPDATE_TASK: (id) => `${API_BASE_URL}/tasks/${id}`,
+  UPDATE_TASK_STATUS: (id) => `${API_BASE_URL}/tasks/${id}/status`,
+  DELETE_TASK: (id) => `${API_BASE_URL}/tasks/${id}`,
+  // Payout Apis
+  GET_PAYOUTS: `${API_BASE_URL}/payouts`,
+  CREATE_PAYOUT: `${API_BASE_URL}/payouts`,
+  DELETE_PAYOUT: (id) => `${API_BASE_URL}/payouts/${id}`,
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Tabs, router } from 'expo-router';
-import { IndianRupee, AlertCircle, Users } from 'lucide-react-native';
+import { IndianRupee, AlertCircle, Users, TrendingUp } from 'lucide-react-native';
 import NestedBottomTabBar from '@/components/ui/NestedBottomTabBar';
 import { getUser } from '@/utils/storage';
 import { hasPageAccess, getFirstAllowedRoute } from '@/constants/rbac';
@@ -9,6 +9,7 @@ const REPORT_TABS = [
   { permKey: 'reports_sales', route: '/(tabs)/reports/sales' },
   { permKey: 'reports_clients', route: '/(tabs)/reports/clients' },
   { permKey: 'reports_client_report', route: '/(tabs)/reports/client-report' },
+  { permKey: 'reports_project_margins', route: '/(tabs)/reports/project-margins' },
 ];
 
 export default function ReportsLayout() {
@@ -59,6 +60,16 @@ export default function ReportsLayout() {
           href: !user || hasPageAccess(user, 'reports_client_report') ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
             <Users size={20} color={color} strokeWidth={focused ? 2.4 : 1.8} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="project-margins"
+        options={{
+          title: 'Margins',
+          href: !user || hasPageAccess(user, 'reports_project_margins') ? undefined : null,
+          tabBarIcon: ({ color, focused }) => (
+            <TrendingUp size={20} color={color} strokeWidth={focused ? 2.4 : 1.8} />
           ),
         }}
       />

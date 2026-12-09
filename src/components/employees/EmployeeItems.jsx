@@ -33,7 +33,7 @@ export function DeptChip({ dept }) {
   );
 }
 
-export function EmployeeCard({ item, index, onEdit, onDelete }) {
+export function EmployeeCard({ item, index, onPress, onEdit, onDelete }) {
   const initials = getInitials(item.name);
   const gradient = AVATAR_PALETTES[index % AVATAR_PALETTES.length];
 
@@ -42,7 +42,12 @@ export function EmployeeCard({ item, index, onEdit, onDelete }) {
       entering={FadeInDown.delay(Math.min(index * 40, 220)).duration(380).springify()}
       style={s.empCard}
     >
-      <View style={s.cardTopRow}>
+      <TouchableOpacity
+        style={s.cardTopRow}
+        onPress={() => onPress?.(item)}
+        activeOpacity={0.75}
+        disabled={!onPress}
+      >
         <LinearGradient
           colors={gradient}
           start={{ x: 0, y: 0 }}
@@ -102,7 +107,7 @@ export function EmployeeCard({ item, index, onEdit, onDelete }) {
         <View style={s.roleCol}>
           <RoleBadge role={item.role} />
         </View>
-      </View>
+      </TouchableOpacity>
 
       <View style={s.cardActionDivider} />
       <View style={s.cardActionRow}>
@@ -128,7 +133,7 @@ export function EmployeeCard({ item, index, onEdit, onDelete }) {
   );
 }
 
-export function EmployeeTile({ item, index, onEdit, onDelete }) {
+export function EmployeeTile({ item, index, onPress, onEdit, onDelete }) {
   const initials = getInitials(item.name);
   const gradient = AVATAR_PALETTES[index % AVATAR_PALETTES.length];
 
@@ -137,7 +142,8 @@ export function EmployeeTile({ item, index, onEdit, onDelete }) {
       entering={FadeInDown.delay(Math.min(index * 40, 220)).duration(350)}
       style={s.tileCard}
     >
-      <View style={s.tileTop}>
+      <TouchableOpacity onPress={() => onPress?.(item)} activeOpacity={0.75} disabled={!onPress}>
+        <View style={s.tileTop}>
         <LinearGradient
           colors={gradient}
           start={{ x: 0, y: 0 }}
@@ -156,9 +162,10 @@ export function EmployeeTile({ item, index, onEdit, onDelete }) {
         @{item.username}
       </Text>
 
-      <View style={s.tileMetaRow}>
-        <DeptChip dept={item.department} />
-      </View>
+        <View style={s.tileMetaRow}>
+          <DeptChip dept={item.department} />
+        </View>
+      </TouchableOpacity>
 
       <View style={s.tileFooter}>
         <Text style={s.tilePhone} numberOfLines={1}>

@@ -14,6 +14,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { getUser } from '@/utils/storage';
 import { hasPageAccess } from '@/constants/rbac';
+import { registerForPushNotificationsAsync } from '@/utils/pushRegistration';
 
 const C = {
   active: '#111625',
@@ -30,7 +31,10 @@ export default function TabsLayout() {
 
   useEffect(() => {
     getUser().then((u) => {
-      if (u) setUser(u);
+      if (u) {
+        setUser(u);
+        registerForPushNotificationsAsync();
+      }
     });
   }, []);
 
@@ -123,6 +127,28 @@ export default function TabsLayout() {
         name="bills"
         options={{
           href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="projects-hub"
+        options={{
+          href:
+            hasPageAccess(user, 'projects') || hasPageAccess(user, 'project_costs')
+              ? undefined
+              : null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="management"
+        options={{
+          href:
+            hasPageAccess(user, 'employees') ||
+            hasPageAccess(user, 'clients') ||
+            hasPageAccess(user, 'leads')
+              ? undefined
+              : null,
+          tabBarStyle: { display: 'none' },
         }}
       />
     </Tabs>

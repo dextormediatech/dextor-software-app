@@ -22,6 +22,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { C, formatDisplayDate } from '@/constants/appTheme';
 import ClientAvatar from './ClientAvatar';
 
@@ -89,12 +90,63 @@ export default function ClientDetailModal({ client, onClose, onEdit, onDelete })
 
             <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
               <View style={s.serviceBanner}>
-                <FolderKanban size={15} color={C.coralText} style={{ marginRight: 8 }} />
+                <FolderKanban size={15} color={C.coralText} style={{ marginRight: 8, marginTop: 2 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.serviceLabel}>Linked Projects</Text>
                   <Text style={s.serviceValue}>
                     {`${Number(client.projectsCount) || 0} ${(Number(client.projectsCount) || 0) === 1 ? 'Project' : 'Projects'}`}
                   </Text>
+                  {Array.isArray(client.projects) && client.projects.length > 0 && (
+                    <View style={{ marginTop: 8, gap: 6 }}>
+                      {client.projects.map((proj) => (
+                        <TouchableOpacity
+                          key={proj._id}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            backgroundColor: '#FFFFFF',
+                            borderRadius: 8,
+                            paddingHorizontal: 10,
+                            paddingVertical: 7,
+                            borderWidth: 1,
+                            borderColor: 'rgba(194, 65, 36, 0.16)',
+                          }}
+                          onPress={() => {
+                            onClose();
+                            router.push({
+                              pathname: '/projects/project-detail',
+                              params: { id: proj._id },
+                            });
+                          }}
+                          activeOpacity={0.75}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: 'Outfit-SemiBold',
+                              fontSize: 12.5,
+                              color: C.text,
+                              flex: 1,
+                              marginRight: 8,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {proj.projectTitle}
+                            {proj.organizationName ? ` (${proj.organizationName})` : ''}
+                          </Text>
+                          <Text
+                            style={{
+                              fontFamily: 'Outfit-Medium',
+                              fontSize: 11,
+                              color: C.coralText,
+                            }}
+                          >
+                            {proj.status || 'In process'}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
                 </View>
               </View>
 

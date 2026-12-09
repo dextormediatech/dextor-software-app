@@ -109,27 +109,40 @@ export default function EmployeeFormScreen() {
     }
   };
 
+  const isChildActive = (nav, page, childKey) => {
+    if (!nav || typeof nav !== 'object') return false;
+    if (nav[childKey] === true) return true;
+    if (nav[childKey] === false) return false;
+    const parentVal = nav[page.key];
+    if (parentVal && typeof parentVal === 'object') {
+      return Boolean(parentVal[childKey]);
+    }
+    const siblings = page.children || [];
+    const hasExplicitChild = siblings.some((ch) => ch.key in nav);
+    if (!hasExplicitChild) return Boolean(parentVal);
+    return false;
+  };
+
+  const isMainActive = (nav, page) => {
+    if (!nav || typeof nav !== 'object') return false;
+    if (Array.isArray(page.children) && page.children.length > 0) {
+      return page.children.some((ch) => isChildActive(nav, page, ch.key));
+    }
+    return Boolean(nav[page.key]);
+  };
+
   const toggleMainPage = (page) => {
     setNavJson((prev) => {
       const current = prev && typeof prev === 'object' ? { ...prev } : {};
-      const isEnabled = Boolean(current[page.key]);
+      const nextState = !isMainActive(current, page);
 
       if (page.children && page.children.length > 0) {
-        if (isEnabled) {
-          delete current[page.key];
-        } else {
-          const allChildren = {};
-          page.children.forEach((ch) => {
-            allChildren[ch.key] = true;
-          });
-          current[page.key] = allChildren;
-        }
+        current[page.key] = nextState;
+        page.children.forEach((ch) => {
+          current[ch.key] = nextState;
+        });
       } else {
-        if (isEnabled) {
-          delete current[page.key];
-        } else {
-          current[page.key] = true;
-        }
+        current[page.key] = nextState;
       }
       return current;
     });
@@ -138,28 +151,19 @@ export default function EmployeeFormScreen() {
   const toggleSubPage = (page, childKey) => {
     setNavJson((prev) => {
       const current = prev && typeof prev === 'object' ? { ...prev } : {};
-      const existing = current[page.key];
+      const nextChildVal = !isChildActive(current, page, childKey);
 
-      let childMap = {};
-      if (existing === true) {
+      // Materialize flat sibling keys if migrating from parent-only or nested object
+      if (Array.isArray(page.children)) {
         page.children.forEach((ch) => {
-          childMap[ch.key] = true;
+          if (!(ch.key in current)) {
+            current[ch.key] = isChildActive(current, page, ch.key);
+          }
         });
-      } else if (existing && typeof existing === 'object') {
-        childMap = { ...existing };
       }
 
-      if (childMap[childKey]) {
-        delete childMap[childKey];
-      } else {
-        childMap[childKey] = true;
-      }
-
-      if (Object.keys(childMap).length === 0) {
-        delete current[page.key];
-      } else {
-        current[page.key] = childMap;
-      }
+      current[childKey] = nextChildVal;
+      current[page.key] = page.children.some((ch) => Boolean(current[ch.key]));
       return current;
     });
   };
@@ -405,8 +409,7 @@ export default function EmployeeFormScreen() {
 
               <View style={s.permList}>
                 {NAV_PAGES.map((page) => {
-                  const pageVal = navJson?.[page.key];
-                  const isMainChecked = Boolean(pageVal);
+                  const isMainChecked = isMainActive(navJson, page);
                   const hasChildren = Array.isArray(page.children) && page.children.length > 0;
 
                   return (
@@ -432,13 +435,7 @@ export default function EmployeeFormScreen() {
                       {hasChildren && (
                         <View style={s.subPermWrap}>
                           {page.children.map((ch) => {
-                            const isChildChecked =
-                              pageVal === true ||
-                              Boolean(
-                                pageVal &&
-                                  typeof pageVal === 'object' &&
-                                  pageVal[ch.key]
-                              );
+                            const isChildChecked = isChildActive(navJson, page, ch.key);
                             return (
                               <TouchableOpacity
                                 key={ch.key}

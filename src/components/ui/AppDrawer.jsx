@@ -19,6 +19,8 @@ import {
   CalendarClock,
   Users2,
   FolderKanban,
+  CheckSquare,
+  Wallet,
   Receipt,
   FileText,
   BarChart3,
@@ -72,24 +74,14 @@ const NAV_ITEMS = [
     bg: '#F3F5F9',
   },
   {
-    permKey: 'clients',
-    label: 'Clients',
-    sub: 'Client directory',
-    route: '/(tabs)/clients',
-    match: ['/clients'],
-    Icon: Handshake,
+    permKeys: ['employees', 'clients', 'leads'],
+    label: 'Management',
+    sub: 'Team, clients & leads',
+    route: '/(tabs)/management',
+    match: ['/management', '/employees', '/clients', '/leads'],
+    Icon: Users,
     color: C.caramelText,
     bg: C.caramelBg,
-  },
-  {
-    permKey: 'employees',
-    label: 'Team',
-    sub: 'Employees & roles',
-    route: '/(tabs)/employees',
-    match: ['/employees'],
-    Icon: Users,
-    color: '#0F766E',
-    bg: '#CCFBF1',
   },
   {
     permKey: 'pipelines',
@@ -102,24 +94,35 @@ const NAV_ITEMS = [
     bg: C.coralBg,
   },
   {
-    permKey: 'leads',
-    label: 'Leads',
-    sub: 'Prospective organizations',
-    route: '/leads',
-    match: ['/leads'],
-    Icon: Users2,
-    color: C.caramelText,
-    bg: C.caramelBg,
-  },
-  {
-    permKey: 'projects',
+    permKeys: ['projects', 'project_costs'],
     label: 'Projects',
-    sub: 'Client scope & payments',
-    route: '/projects',
-    match: ['/projects'],
+    sub: 'Projects & project costs',
+    route: '/(tabs)/projects-hub',
+    match: ['/projects-hub', '/projects', '/project-costs'],
     Icon: FolderKanban,
     color: '#1D4ED8',
     bg: '#DBEAFE',
+  },
+  {
+    permKey: 'tasks',
+    label: 'Tasks',
+    sub: 'Team & freelancer tasks',
+    route: '/tasks',
+    match: ['/tasks'],
+    Icon: CheckSquare,
+    color: '#0D9488',
+    bg: '#CCFBF1',
+  },
+  {
+    permKey: 'payouts',
+    alwaysVisible: true,
+    label: 'Payouts',
+    sub: 'Project payouts & balances',
+    route: '/payouts',
+    match: ['/payouts'],
+    Icon: Wallet,
+    color: '#B45309',
+    bg: '#FEF3C7',
   },
   {
     permKey: 'bills',
@@ -304,7 +307,12 @@ export function AppDrawerProvider({ children }) {
 
             <ScrollView style={s.drawerNavScroll} showsVerticalScrollIndicator={false}>
               <Text style={s.drawerSectionLabel}>NAVIGATION</Text>
-              {NAV_ITEMS.filter((item) => hasPageAccess(user, item.permKey)).map((item) => {
+              {NAV_ITEMS.filter((item) => {
+                if (item.alwaysVisible) return true;
+                return item.permKeys
+                  ? item.permKeys.some((k) => hasPageAccess(user, k))
+                  : hasPageAccess(user, item.permKey);
+              }).map((item) => {
                 const isActive = item.match.some((m) =>
                   m === '/' ? pathname === '/' : pathname.startsWith(m)
                 );
@@ -315,7 +323,9 @@ export function AppDrawerProvider({ children }) {
                     activeOpacity={0.75}
                     onPress={() => {
                       closeDrawer();
-                      router.push(item.route);
+                      setTimeout(() => {
+                        router.navigate(item.route);
+                      }, 60);
                     }}
                   >
                     <View style={[s.drawerIconWrap, { backgroundColor: item.bg }]}>
